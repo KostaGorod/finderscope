@@ -3,7 +3,7 @@ Description=Validate the private catalog and collect the Talos sync receipt
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/my-apps
+WorkingDirectory=%h/finderscope
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=%h/.config/launcher-sync/revision
 ExecStart=/usr/bin/node %h/.config/launcher-sync/prepare.mjs --scheduled

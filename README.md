@@ -1,6 +1,6 @@
-# My apps
+# <img src="docs/icon.svg" width="40" alt=""> Finderscope
 
-A private start page for the apps you run. Search it, browse folders, and star the ones you use. It's one Cloudflare Worker behind Cloudflare Access, and only one Google account can open it. It has no npm dependencies.
+A private start page for the apps you run. It's named after the small scope on top of a telescope that helps you aim: it shows you where an app is, and each app still handles its own login. Search it, browse folders, and star the ones you use. It's one Cloudflare Worker behind Cloudflare Access, and only one Google account can open it. It has no npm dependencies.
 
 <p>
   <img width="31%" src="docs/screenshots/home.png" alt="Home screen with favorites, search and folders">

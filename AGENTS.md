@@ -1,4 +1,4 @@
-# Maintaining My apps
+# Maintaining Finderscope
 
 The app list is `private/catalog.sops`, encrypted. To change it on a machine with the key:
 

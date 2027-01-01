@@ -20,6 +20,7 @@ const symbols = {
   close: 'M6 6l12 12M18 6 6 18',
   out: 'M6 18 18 6M7 6h11v11',
   star: 'M12 2l3.1 6.5 7.1 1-5.1 5 1.2 7L12 18l-6.3 3.5 1.2-7-5.1-5 7.1-1Z',
+  scope: 'M2.8 19.1L12 9.9L16.2 14.1L7 23.3ZM1 13.1L7.4 6.7L9.5 8.8L3.1 15.2ZM4.6 13.8L6.3 15.6M8.1 10.3L9.9 12M20 1.5q.5 2.5 3 3-2.5.5-3 3-.5-2.5-3-3 2.5-.5 3-3Z',
   folder: 'M2 7V6a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',
   edit: 'M11 3H5v18h14v-8 M9 15l1-4 9-9 3 3-9 9Z M16 5l3 3',
   pulse: 'M2 12h5l3-9 4 18 3-9h5',
@@ -88,6 +89,13 @@ function heading(title, detail, action) {
     bar.append(button)
   } else if (detail) bar.append(el('span', detail))
   view.append(bar)
+}
+
+function empty(title, hint) {
+  const box = el('div', '', 'empty')
+  box.append(icon('scope'), el('strong', title), el('p', hint))
+  view.append(box)
+  return box
 }
 
 function item(app, tile = false, fullPath = false) {
@@ -173,10 +181,10 @@ function render() {
     feedback.textContent = matches.length ? count(matches.length) + ' found' : 'No apps found. Try a name or folder.'
     if (!editing) heading('Search results', count(matches.length))
     if (!matches.length) {
-      view.append(el('p', 'No apps found. Try a name or folder.'))
+      const box = empty('Nothing in sight', 'No apps match. Try a name or folder.')
       const retry = el('button', 'Reset search', 'reset-search')
       retry.onclick = () => clear.click()
-      view.append(retry)
+      box.append(retry)
     }
     list(matches, true)
     return
@@ -201,7 +209,7 @@ function render() {
     const grid = el('div', '', 'grid favorites')
     for (const id of favorites) grid.append(item(byId.get(id), true))
     if (favorites.length) view.append(grid)
-    else view.append(el('p', 'Tap Edit to star your favorite apps.'))
+    else empty('No favorites yet', 'Tap Edit to star the apps you use most.')
   } else {
     for (const [i, title] of ['Home', ...path.slice(0, -1)].entries()) {
       const link = el('a', title)
@@ -279,6 +287,7 @@ new ResizeObserver(() => {
   revealFocus()
 }).observe(toolbar)
 
+document.querySelector('h1 img').src = document.querySelector('link[rel=icon]').href
 document.querySelector('#private').prepend(icon('lock'))
 input.before(icon('search'))
 clear.append(icon('close'))
