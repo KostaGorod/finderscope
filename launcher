@@ -1,9 +1,9 @@
 #!/bin/sh
-# ./launcher open      Decrypt the app list, settings and inventory so you can edit them.
+# ./launcher open      Decrypt the app list and settings so you can edit them.
 # ./launcher save      Check your edits, encrypt them and delete the readable copies.
 # ./launcher discard   Delete the readable copies without saving.
 # ./launcher check     Run the tests. Works anywhere with Node 24.
-# ./launcher publish   Publish main to the live page now. Development VM only.
+# ./launcher publish   Publish the page. Runs ~/.config/finderscope/publish instead if you made one.
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
@@ -15,11 +15,9 @@ case "${1:-}" in
     exec node --test
     ;;
   publish)
-    . "$HOME/.config/launcher-sync/revision"
-    export LAUNCHER_REVISION
-    exec 9> "$HOME/.config/launcher-sync/lock"
-    flock -n 9 || { echo 'Another publish is running.' >&2; exit 1; }
-    exec node "$HOME/.config/launcher-sync/prepare.mjs" --publish
+    own="$HOME/.config/finderscope/publish"
+    if [ -x "$own" ]; then exec "$own"; fi
+    exec node deploy.mjs
     ;;
   *)
     sed -n '2,6s/^# //p' "$0"

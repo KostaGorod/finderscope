@@ -15,11 +15,11 @@ The screenshots show made-up data.
 
 [app/](app/) is a version that runs entirely in your browser. You can add apps, pick icons and arrange folders there, and it keeps your list on that device. It has no server, login or build step.
 
-The rest of this page describes the version I use every day. Its list is one encrypted file that agents and scripts update.
+The rest of this page describes the version I use every day. Its list is one encrypted file.
 
 ## Where the private data is
 
-The code is public. The real app list, settings and inventory are in `private/`, encrypted with [SOPS](https://getsops.io) and [age](https://age-encryption.org). Only someone with the age key can read them. File sizes, edit dates and the public key are visible.
+The code is public. The real app list and settings are in `private/`, encrypted with [SOPS](https://getsops.io) and [age](https://age-encryption.org). Only someone with the age key can read them. File sizes, edit dates and the public key are visible.
 
 Every version ever pushed stays in the Git history, so a leaked key opens all of them. Changing the key later protects only new versions. Passwords and API tokens don't belong in these files.
 
@@ -34,32 +34,30 @@ You need Node 24, `sops`, `age`, a domain on Cloudflare, and Cloudflare Access w
 5. Create a key and replace my data with the examples.
 
    ```sh
-   mkdir -p -m 700 ~/.config/launcher-sync/open
-   age-keygen -o ~/.config/launcher-sync/age.key
+   mkdir -p -m 700 ~/.config/finderscope/open
+   age-keygen -o ~/.config/finderscope/age.key
    rm private/*.sops
-   cp example/*.json ~/.config/launcher-sync/open/
+   cp example/*.json ~/.config/finderscope/open/
    ```
 
    Put the public key it prints in `.sops.yaml`, and back up `age.key` somewhere safe.
-6. In `~/.config/launcher-sync/open/`, put your Cloudflare values in `config.json` and your apps in `catalog.json`. Then run `./launcher save`.
+6. In `~/.config/finderscope/open/`, put your Cloudflare values in `config.json` and your apps in `catalog.json`. Then run `./launcher save`.
 7. Create a Cloudflare API token that can edit Workers Scripts, and read D1 and Access apps and policies. Then publish.
 
    ```sh
    export CLOUDFLARE_API_TOKEN=...
    node deploy.mjs --dry-run   # checks Cloudflare, changes nothing
-   node deploy.mjs
+   ./launcher publish
    ```
 
 Publishing uploads only when the page changed, then reads Cloudflare back to confirm. It refuses if the login rule allows anyone else, or if `workers.dev`, preview URLs or another custom domain is on. Uploading the Worker is the only write it can make.
 
-I publish with a daily job on a Kubernetes cluster instead of step 7. [docs/setup.md](docs/setup.md) covers that.
-
 ## Add, change or remove an app
 
-1. Run `./launcher open`. It puts readable copies in `~/.config/launcher-sync/open/`, outside the repo.
+1. Run `./launcher open`. It puts readable copies in `~/.config/finderscope/open/`, outside the repo.
 2. Edit `catalog.json` there. To remove an app, delete its entry.
 3. Run `./launcher save`. It names any mistake, encrypts the files and deletes the readable copies.
-4. Commit `private/` and publish.
+4. Commit `private/` and run `./launcher publish`.
 
 | Field | Meaning |
 | --- | --- |
@@ -73,34 +71,6 @@ I publish with a daily job on a Kubernetes cluster instead of step 7. [docs/setu
 | `id` | What a star is saved under. Defaults to `url`. |
 
 If you change the URL of an app without an `id`, add `"id"` with the old URL or its star is lost.
-
-## Auto sync
-
-Every morning a job compares what's running with a saved inventory, then publishes the list.
-
-```mermaid
-flowchart LR
-  A[Argo CD, Kubernetes,<br>Tailscale, Google Cloud] --> V[Timer on a VM<br>05:25 UTC]
-  G[Encrypted list<br>and inventory in Git] --> V
-  V --> J[Kubernetes job<br>05:30 UTC]
-  C[Cloudflare Pages, Workers,<br>DNS, tunnels, Access] --> J
-  J -->|page changed| P[Publish the page]
-  J -->|services changed| I[GitHub issue]
-  I --> R[An agent or I<br>update the list]
-  R --> G
-```
-
-| Where it looks | What it notices | How |
-| --- | --- | --- |
-| Argo CD | Applications | `kubectl get applications` |
-| Kubernetes | Ingress hosts and paths | `kubectl get ingress` |
-| Tailscale | Addresses the VM serves | `tailscale serve status` |
-| Cloudflare | Pages projects and their domains, Workers with their domains and routes, Access apps, tunnel hostnames, DNS names, D1 databases, R2 buckets | Cloudflare API, read-only |
-| Google Cloud | Virtual machines and SQL databases | `gcloud`, read-only |
-
-It doesn't add or remove apps by itself. Most of what it finds is an API, a database or a DNS record, not a page someone opens. The issue says only that something changed, because this repo is public. An agent then finds out what, updates the list and inventory, and closes the issue.
-
-[discover.mjs](discover.mjs) reads everything except Cloudflare, on the VM. [inventory.mjs](inventory.mjs) reads Cloudflare and makes the comparison. To watch something else, add it to one of them and to `sources` in [validate.mjs](validate.mjs). [docs/setup.md](docs/setup.md) explains how to install the timer and the job.
 
 ## Favorites
 

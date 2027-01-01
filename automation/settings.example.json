@@ -1,8 +1,0 @@
-{
-  "repo": "you/finderscope",
-  "sops": "/usr/local/bin/sops",
-  "kubectl": "/usr/local/bin/kubectl",
-  "kubeconfig": "/home/you/.kube/config",
-  "server": "https://cluster.example.com:6443",
-  "gcloud": "read-only"
-}

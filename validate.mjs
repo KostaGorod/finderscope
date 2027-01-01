@@ -47,16 +47,6 @@ export function validate(config, catalog) {
   return errors
 }
 
-const sources = ['talos', 'argocd', 'tailscale', 'compute', 'sql', 'pages', 'workers', 'domains', 'd1', 'r2',
-  'access', 'tunnels', 'dns', 'routes']
-
-export function validateInventory(inventory) {
-  const names = Object.keys(inventory ?? {})
-  return [...names.filter(name => !sources.includes(name)).map(name => name + ': unknown source'),
-    ...sources.filter(name => !Array.isArray(inventory?.[name]) || inventory[name].some(v => typeof v !== 'string'))
-      .map(name => name + ': must be a list of text')]
-}
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
   const escape = text => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')

@@ -1,18 +1,18 @@
-// Reads and writes the encrypted app list, settings and inventory in private/.
+// Reads and writes the encrypted app list and settings in private/.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { validate, validateInventory } from './validate.mjs'
+import { validate } from './validate.mjs'
 
-export const names = ['catalog', 'config', 'inventory']
-const home = homedir() + '/.config/launcher-sync/'
+export const names = ['catalog', 'config']
+const home = homedir() + '/.config/finderscope/'
 const drafts = home + 'open/'
 const file = name => new URL('private/' + name + '.sops', import.meta.url).pathname
 const hash = name => existsSync(file(name)) ? createHash('sha256').update(readFileSync(file(name))).digest('hex') : ''
 
-// Paths and addresses that belong to this machine, kept out of the repository.
+// Optional. Holds the path to sops when it isn't on the PATH.
 export const settings = () => existsSync(home + 'settings.json') ? JSON.parse(readFileSync(home + 'settings.json', 'utf8')) : {}
 
 const sops = args => execFileSync(settings().sops ?? 'sops', args, {
@@ -23,9 +23,7 @@ const decrypt = name => sops(['decrypt', '--input-type', 'json', '--output-type'
 
 export const read = name => JSON.parse(decrypt(name))
 
-export function problems({ config, catalog, inventory }) {
-  return [...validate(config, catalog), ...validateInventory(inventory)]
-}
+export const problems = ({ config, catalog }) => validate(config, catalog)
 
 function open() {
   if (existsSync(drafts)) throw Error('Already open in ' + drafts + '. Save or discard it first')
