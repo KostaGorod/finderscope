@@ -1,16 +1,17 @@
-import { apply, check, empty, inside, newId, pathOf, undo, webAddress } from './list.js'
+import { check, empty, inside, newId, pathOf, webAddress } from './list.js'
+import { Store } from './store.js'
 import { choices, icon } from './icons.js'
 
-const key = 'finderscope.list'
 const hintKey = 'finderscope.hint'
 const $ = selector => document.querySelector(selector)
 const [view, nav, input, menu, form, toast, notice] =
   ['#view', 'nav', 'input', '#menu', '#form', '#toast', '#notice'].map(selector => $(selector))
 
-let examples = empty()
+const store = new Store()
 let list = empty()
 let mode = ''        // '', 'favorites' or 'folders' while arranging
-let visitor = false  // shows the page as someone who can't change it
+let previewing = false // the owner is looking at what visitors see
+let visitor = false  // this person can't change the list
 
 // Builds an element: h('a.row', { href }, child, 'text')
 function h(name, props, ...children) {
@@ -38,50 +39,21 @@ const symbolOf = app => app.icon ?? folderOf(app.folder)?.icon ?? 'globe'
 
 // ── Saving ──
 
-function load() {
-  let text = null
-  try {
-    text = localStorage.getItem(key)
-    if (text) return check(JSON.parse(text))
-  } catch {
-    // Never lose a list this version can't read.
-    try {
-      if (text) localStorage.setItem(key + '.unreadable', text)
-    } catch {}
-  }
-  return examples
-}
-
-function keep(next) {
-  try {
-    localStorage.setItem(key, JSON.stringify(next))
-  } catch {
-    notice.hidden = false
-    notice.replaceChildren(h('span', null, 'This browser isn’t saving changes. Export your list before you close the page.'))
-  }
-}
-
 // Makes one change, shows it and offers to take it back. Returns what went wrong, if anything.
 function commit(op, message) {
-  // Another tab may have changed the list since this one drew it.
-  const latest = load()
   let back
   try {
-    back = undo(latest, op)
-    list = apply(latest, op)
+    back = store.commit(op)
   } catch (error) {
-    list = latest
     return error.message
   }
-  keep(list)
-  render()
   if (message) say(message, () => commit(back) ?? say('Undone'))
 }
 
 const attempt = (op, message) => {
   const problem = commit(op, message)
   if (problem) {
-    render()
+    refresh()
     say(problem)
   }
 }
@@ -138,10 +110,16 @@ const appList = (apps, where) => h('div.list', null, ...apps.toSorted(byName).ma
 function render() {
   const query = input.value.trim().toLowerCase()
   const here = current()
+  visitor = previewing || store.role !== 'owner'
   if (query || visitor) mode = ''
   drawActions()
   nav.replaceChildren()
   view.replaceChildren()
+  drawStatus()
+  $('#search').hidden = !store.role
+  if (!store.role) return view.append(blank(store.status === 'synced' ? 'This page is private' : 'Can’t reach the server',
+    store.status === 'synced' ? 'Sign in with the owner’s password to see it.' : store.problem || 'Check your connection. It will try again by itself.',
+    store.status === 'synced' && button('.solid', 'key', 'Sign in', signIn)))
   if (query) return drawResults(query)
   const folders = list.folders.filter(folder => folder.parent === here)
   const apps = list.apps.filter(app => app.folder === here)
@@ -199,13 +177,13 @@ function drawResults(query) {
 }
 
 function drawActions() {
-  $('#actions').replaceChildren(...(visitor
-    ? [button('.quiet', 'eye', 'Stop preview', () => preview(false))]
+  $('#actions').replaceChildren(...(previewing ? [button('.quiet', 'eye', 'Stop preview', () => preview(false))]
+    : visitor ? [store.role && iconButton('key', 'Owner sign-in', signIn)].filter(Boolean)
     : [iconButton('plus', 'Add app', () => appForm(null, current()), '.accent'), iconButton('more', 'Menu', event => openMenu(mainMenu(), event.currentTarget), '.dots')]))
 }
 
 function preview(on) {
-  visitor = on
+  previewing = on
   notice.hidden = true
   render()
   say(on ? 'This is what a visitor sees. They can’t change anything.' : 'You can edit again')
@@ -288,14 +266,16 @@ function sorter(items, symbol, move, action) {
 // ── Menus ──
 
 const mainMenu = () => ({
-  title: 'Finderscope', detail: 'Saved on this device',
+  title: 'Finderscope', detail: store.server ? { synced: 'Synced', offline: 'Offline', failing: 'Not syncing' }[store.status] : 'Saved on this device',
   items: [
     ['folder', 'New folder', () => folderForm(null, current())],
     ['download', 'Export list', exportList],
     ['upload', 'Import list', importList],
     ['eye', 'Preview as a visitor', () => preview(true)],
+    store.server && ['clock', 'Recent changes', showHistory],
+    store.server && ['people', 'Sharing and devices', showSharing],
     list.apps.length || list.folders.length ? ['trash', 'Start with an empty list', () => attempt({ type: 'replace', list: empty() }, 'List emptied')] : null,
-    examples.apps.length ? ['star', 'Bring back examples', () => attempt({ type: 'replace', list: examples }, 'Examples are back')] : null,
+    store.examples.apps.length ? ['star', 'Bring back examples', () => attempt({ type: 'replace', list: store.examples }, 'Examples are back')] : null,
     ['code', 'Get the code', 'https://github.com/KostaGorod/finderscope']
   ]
 })
@@ -388,11 +368,18 @@ window.addEventListener('resize', () => menu.close())
 // `submit` returns what went wrong, or nothing when it worked.
 function openForm(title, fields, action, submit) {
   const problem = h('p.problem', { role: 'alert' })
-  const body = h('form', { noValidate: true, onsubmit: event => {
+  const body = h('form', { noValidate: true, onsubmit: async event => {
     event.preventDefault()
-    const wrong = submit()
-    if (wrong) problem.textContent = wrong
-    else form.close()
+    let wrong
+    try {
+      wrong = submit()
+      if (wrong instanceof Promise) wrong = await wrong
+    } catch (error) {
+      wrong = error.status ? error.message : 'Can’t reach the server. Check your connection.'
+    }
+    if (wrong) return void (problem.textContent = wrong)
+    form.close()
+    if (stale) refresh()
   } }, h('h2', { id: 'form-title' }, title), ...fields, problem,
   h('div.choices', null, button('.quiet', null, 'Cancel', () => form.close()), h('button.solid', { type: 'submit' }, action)))
   form.setAttribute('aria-labelledby', 'form-title')
@@ -484,6 +471,127 @@ function removeFolder(folder) {
     'Remove', () => finish(all.checked ? { type: 'folder.clear', id: folder.id } : { type: 'folder.remove', id: folder.id, to: where.value || undefined }))
 }
 
+// ── Sync, sharing and agents ──
+
+function drawStatus() {
+  const waiting = store.waiting
+  const text = !store.saving ? 'This browser isn’t saving changes. Export your list before you close the page.'
+    : store.problem ? store.problem
+    : store.server && store.role && store.status === 'offline' ? (waiting ? (waiting === 1 ? '1 change' : waiting + ' changes') + ' saved here. Will sync when you’re back online.' : 'Offline. Showing the last saved list.') : ''
+  const line = $('#status')
+  if (line.textContent !== text) line.textContent = text
+  line.hidden = !text
+}
+
+const device = () => {
+  const has = (pairs, other) => pairs.find(([pattern]) => pattern.test(navigator.userAgent))?.[1] ?? other
+  return has([[/Edg\//, 'Edge'], [/Firefox\//, 'Firefox'], [/Chrome\/|CriOS/, 'Chrome'], [/Safari\//, 'Safari']], 'Browser') + ' on ' +
+    has([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Mac OS/, 'Mac'], [/Windows/, 'Windows'], [/Linux/, 'Linux']], 'this device')
+}
+const ago = time => {
+  if (!time) return 'never used'
+  const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+  const minutes = Math.round((time - Date.now()) / 60000)
+  return minutes > -1 ? 'just now' : minutes > -60 ? format.format(minutes, 'minute') : minutes > -1440 ? format.format(Math.round(minutes / 60), 'hour') : format.format(Math.round(minutes / 1440), 'day')
+}
+
+function signIn() {
+  const password = h('input', { type: 'password', autocomplete: 'current-password' })
+  const name = textField(device(), { maxLength: 60 })
+  openForm('Sign in', [labelled('Owner’s password', password), labelled('Name for this device', name)], 'Sign in', async () => {
+    if (!password.value) return password.focus(), 'Enter the password'
+    await store.signIn(password.value, name.value.trim() || device())
+  })
+}
+
+// A window with a list in it. `fill` returns what to show and runs again after each change.
+async function openPanel(title, fill) {
+  const body = h('div.panel')
+  const problem = h('p.problem', { role: 'alert' })
+  const draw = async () => {
+    try {
+      const content = await fill(draw)
+      problem.textContent = ''
+      body.replaceChildren(...content.filter(Boolean))
+    } catch (error) {
+      problem.textContent = error.status ? error.message : 'Can’t reach the server. Check your connection.'
+    }
+  }
+  form.setAttribute('aria-labelledby', 'form-title')
+  form.replaceChildren(h('div.sheet', null, h('div.bar', null, h('h2', { id: 'form-title' }, title), iconButton('close', 'Close', () => form.close())), body, problem))
+  form.showModal()
+  await draw()
+}
+const entry = (title, detail, action) => h('div.entry', null, h('div', null, h('strong', null, title), h('small', null, detail)), action)
+
+const showHistory = () => openPanel('Recent changes', async draw => {
+  const { history } = await store.request('GET', 'api/history')
+  return history.length ? history.map(({ what, who, at, undo }) => entry(what, who + ', ' + ago(at), undo && textButton('Undo', async () => {
+    const wrong = commit(undo)
+    if (wrong) say(wrong)
+    await store.sync()
+    await draw()
+  }, 'Undo: ' + what))) : [h('p', null, 'Nothing has changed yet.')]
+})
+
+const showSharing = () => openPanel('Sharing and devices', async draw => {
+  const { keys } = await store.request('GET', 'api/keys')
+  const open = h('input', { type: 'checkbox', checked: store.open })
+  open.onchange = async () => {
+    try {
+      await store.request('POST', 'api/sharing', { public: open.checked })
+      await store.sync()
+    } catch (error) {
+      open.checked = !open.checked
+      say(error.message)
+    }
+  }
+  const rows = kind => keys.filter(key => key.kind === kind).map(key => entry(key.name + (key.here ? ' (this one)' : ''), (key.used ? 'Last used ' : '') + ago(key.used),
+    !key.here && textButton('Remove', async () => {
+      await store.request('DELETE', 'api/keys/' + key.id).catch(error => say(error.message))
+      await draw()
+    }, 'Remove ' + key.name)))
+  const agents = rows('agent')
+  const devices = rows('device')
+  const name = textField('', { maxLength: 60, placeholder: 'Agent name', 'aria-label': 'Agent name' })
+  return [
+    h('label.check', null, open, h('span', null, 'Anyone with the link can look at this page')),
+    h('small', null, 'Only you and your agents can change it.'),
+    h('h3', null, 'Agents'), ...agents,
+    h('form.inline', { onsubmit: async event => {
+      event.preventDefault()
+      try {
+        showKey(await store.request('POST', 'api/keys', { name: name.value }))
+      } catch (error) {
+        say(error.message)
+      }
+    } }, name, h('button.quiet', { type: 'submit' }, 'Add agent')),
+    devices.length && h('h3', null, 'Your devices'), ...devices,
+    devices.length && button('.quiet.leave', null, 'Sign out here', async () => {
+      if (store.waiting && !confirm('Some changes haven’t synced yet and will be lost. Sign out anyway?')) return
+      try {
+        await store.signOut()
+        form.close()
+      } catch (error) {
+        say(error.message)
+      }
+    })
+  ]
+})
+
+function showKey({ key, name }) {
+  const text = 'FINDERSCOPE_URL=' + location.origin + '\nFINDERSCOPE_KEY=' + key
+  openKey(name, text)
+}
+function openKey(name, text) {
+  form.replaceChildren(h('div.sheet', null, h('h2', { id: 'form-title' }, 'Key for ' + name),
+    h('p', null, 'Give these two lines to your agent. The key is shown only once.'), h('pre', { tabIndex: 0 }, text),
+    h('div.choices', null, button('.quiet', null, 'Done', () => {
+      form.close()
+      showSharing()
+    }), button('.solid', 'copy', 'Copy', () => navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Could not copy it'))))))
+}
+
 // ── Files ──
 
 function exportList() {
@@ -559,17 +667,23 @@ window.addEventListener('keydown', event => {
     input.focus()
   }
 })
-window.addEventListener('storage', event => {
-  if (event.key !== key && event.key !== null) return
-  list = load()
+// Another device or tab may change the list while someone is typing or dragging, so wait for them to finish.
+let stale = false
+function refresh() {
+  if (form.open || view.querySelector('.moving')) return void (stale = true)
+  stale = false
+  list = store.list
+  const focused = document.activeElement
+  const label = view.contains(focused) && (focused.getAttribute('aria-label') ?? focused.dataset.app ?? focused.dataset.folder)
   render()
-})
+  if (label) [...view.querySelectorAll('button, a')].find(node => [node.getAttribute('aria-label'), node.dataset.app, node.dataset.folder].includes(label))?.focus({ preventScroll: true })
+}
+form.addEventListener('close', () => { if (stale) refresh() })
+store.addEventListener('change', refresh)
 
-try {
-  examples = check(await (await fetch('examples.json')).json())
-} catch {}
-list = load()
+await store.start()
+list = store.list
 depth = pathOf(list, current()).length
 render()
-hint()
+if (!store.server) hint()
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})

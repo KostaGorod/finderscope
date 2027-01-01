@@ -151,31 +151,64 @@ export function apply(list, op) {
   return check(next)
 }
 
-// The change that puts things back after `op`.
+// The change that puts things back after `op`. It touches only what `op` touched, so later changes survive.
 export function undo(list, op) {
-  const next = apply(list, op)
-  if (op.type === 'replace' || op.type === 'batch') return { type: 'replace', list }
+  if (op.type === 'replace') return { type: 'replace', list }
+  let now = apply(list, op)
   const ops = []
-  const restore = (key, type) => {
-    const left = new Map(next[key].map(item => [item.id, item]))
-    for (let i = list[key].length - 1; i >= 0; i--) {
-      const item = list[key][i]
-      const now = left.get(item.id)
-      if (!now) ops.push({ type: type + '.add', [type]: item, before: list[key][i + 1]?.id })
-      else if (JSON.stringify(now) !== JSON.stringify(item))
-        ops.push({ type: type + '.edit', id: item.id, set: Object.fromEntries((type === 'app' ? appFields : folderFields).map(f => [f, item[f] ?? null])) })
+  const add = op => {
+    change(now, op)
+    ops.push(op)
+  }
+  now = structuredClone(now)
+  for (const [key, type, fields] of [['folders', 'folder', folderFields], ['apps', 'app', appFields]]) {
+    for (const [i, item] of [...list[key].entries()].reverse()) {
+      const other = now[key].find(({ id }) => id === item.id)
+      if (!other) add({ type: type + '.add', [type]: item, before: list[key][i + 1]?.id })
+      else if (JSON.stringify(other) !== JSON.stringify(item))
+        add({ type: type + '.edit', id: item.id, set: Object.fromEntries(fields.filter(f => other[f] !== item[f]).map(f => [f, item[f] ?? null])) })
     }
-    const before = new Set(list[key].map(item => item.id))
-    for (const item of next[key]) if (!before.has(item.id)) ops.push({ type: type + '.remove', id: item.id })
   }
-  restore('folders', 'folder')
-  restore('apps', 'app')
-  if (op.type === 'folder.move') ops.push({ type: 'folder.move', id: op.id, before: list.folders[list.folders.findIndex(f => f.id === op.id) + 1]?.id })
-  if (next.favorites.join() !== list.favorites.join()) {
-    for (const id of next.favorites) if (!list.favorites.includes(id)) ops.push({ type: 'unstar', id })
-    for (let i = list.favorites.length - 1; i >= 0; i--)
-      if (list.favorites[i] === op.id || !next.favorites.includes(list.favorites[i]))
-        ops.push({ type: 'star', id: list.favorites[i], before: list.favorites[i + 1] })
+  for (const [key, type] of [['apps', 'app'], ['folders', 'folder']])
+    for (const { id } of now[key].filter(({ id }) => !list[key].some(item => item.id === id))) add({ type: type + '.remove', id })
+  // Put back anything out of order, starting from the end.
+  const order = (key, type, idOf) => {
+    for (const id of now[key].map(idOf)) if (!list[key].some(item => idOf(item) === id)) add({ type: 'unstar', id })
+    for (const [i, item] of [...list[key].entries()].reverse()) {
+      const before = list[key][i + 1] && idOf(list[key][i + 1])
+      const at = now[key].findIndex(other => idOf(other) === idOf(item))
+      if (at < 0 || (now[key][at + 1] && idOf(now[key][at + 1])) !== before) add({ type, id: idOf(item), before })
+    }
   }
+  order('folders', 'folder.move', folder => folder.id)
+  order('favorites', 'star', id => id)
   return { type: 'batch', ops }
+}
+
+// What a change does, in a few words. `list` is the list before it.
+export function describe(list, op) {
+  const name = (key, id) => list[key].find(item => item.id === id)?.name ?? 'something'
+  switch (op.type) {
+    case 'app.add': return 'Added ' + op.app.name
+    case 'app.edit': return 'Edited ' + name('apps', op.id)
+    case 'app.remove': return 'Removed ' + name('apps', op.id)
+    case 'folder.add': return 'Created folder ' + op.folder.name
+    case 'folder.edit': return op.set.name && op.set.name !== name('folders', op.id)
+      ? 'Renamed folder ' + name('folders', op.id) + ' to ' + op.set.name : 'Edited folder ' + name('folders', op.id)
+    case 'folder.move': return 'Moved folder ' + name('folders', op.id)
+    case 'folder.remove': case 'folder.clear': return 'Removed folder ' + name('folders', op.id)
+    case 'star': return (list.favorites.includes(op.id) ? 'Moved favorite ' : 'Starred ') + name('apps', op.id)
+    case 'unstar': return 'Unstarred ' + name('apps', op.id)
+    case 'replace': return 'Replaced the whole list'
+    case 'batch': {
+      const now = structuredClone(list)
+      const parts = op.ops.map(one => {
+        const text = describe(now, one)
+        change(now, one)
+        return text
+      })
+      const lower = text => text[0].toLowerCase() + text.slice(1)
+      return [parts[0] ?? 'Changed nothing', ...parts.slice(1, 3).map(lower)].join(', ') + (parts.length > 3 ? ' and ' + (parts.length - 3) + ' more' : '')
+    }
+  }
 }
