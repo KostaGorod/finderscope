@@ -61,7 +61,6 @@ I publish with a daily job on a Kubernetes cluster instead of step 7. [docs/setu
 3. Run `./launcher save`. It names any mistake, encrypts the files and deletes the readable copies.
 4. Commit `private/` and publish.
 
-
 | Field | Meaning |
 | --- | --- |
 | `name` | Required. Text after ` · ` becomes the description. Must be unique within its folder. |
@@ -74,6 +73,34 @@ I publish with a daily job on a Kubernetes cluster instead of step 7. [docs/setu
 | `id` | What a star is saved under. Defaults to `url`. |
 
 If you change the URL of an app without an `id`, add `"id"` with the old URL or its star is lost.
+
+## Auto sync
+
+Every morning a job compares what's running with a saved inventory, then publishes the list.
+
+```mermaid
+flowchart LR
+  A[Argo CD, Kubernetes,<br>Tailscale, Google Cloud] --> V[Timer on a VM<br>05:25 UTC]
+  G[Encrypted list<br>and inventory in Git] --> V
+  V --> J[Kubernetes job<br>05:30 UTC]
+  C[Cloudflare Pages, Workers,<br>DNS, tunnels, Access] --> J
+  J -->|page changed| P[Publish the page]
+  J -->|services changed| I[GitHub issue]
+  I --> R[An agent or I<br>update the list]
+  R --> G
+```
+
+| Where it looks | What it notices | How |
+| --- | --- | --- |
+| Argo CD | Applications | `kubectl get applications` |
+| Kubernetes | Ingress hosts and paths | `kubectl get ingress` |
+| Tailscale | Addresses the VM serves | `tailscale serve status` |
+| Cloudflare | Pages projects and their domains, Workers with their domains and routes, Access apps, tunnel hostnames, DNS names, D1 databases, R2 buckets | Cloudflare API, read-only |
+| Google Cloud | Virtual machines and SQL databases | `gcloud`, read-only |
+
+It doesn't add or remove apps by itself. Most of what it finds is an API, a database or a DNS record, not a page someone opens. The issue says only that something changed, because this repo is public. An agent then finds out what, updates the list and inventory, and closes the issue.
+
+[discover.mjs](discover.mjs) reads everything except Cloudflare, on the VM. [inventory.mjs](inventory.mjs) reads Cloudflare and makes the comparison. To watch something else, add it to one of them and to `sources` in [validate.mjs](validate.mjs). [docs/setup.md](docs/setup.md) explains how to install the timer and the job.
 
 ## Favorites
 
