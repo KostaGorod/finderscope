@@ -1,9 +1,0 @@
-{
-  "name": "finderscope",
-  "main": "worker.js",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/site.json"] },
-  // Cloudflare creates this database on the first deploy.
-  "d1_databases": [{ "binding": "DB", "database_name": "finderscope" }],
-  "preview_urls": false
-}
