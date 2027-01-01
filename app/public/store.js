@@ -8,9 +8,10 @@ export class Store extends EventTarget {
   list = empty()
   examples = empty()
   server = false
-  // 'owner' can change the list, 'visitor' can only look, '' has to sign in first.
-  role = 'owner'
-  open = false
+  // Whether this person can change the list, and whether they get to see it at all.
+  edit = true
+  visible = true
+  hidden = false // from visitors
   status = 'saved' // or 'synced', 'offline', 'failing'
   problem = ''
   saving = true
@@ -80,7 +81,7 @@ export class Store extends EventTarget {
   // The last list from the server, and the changes it hasn't confirmed yet.
   #state() {
     const state = this.saving ? this.#read(syncKey) : this.memory
-    return state && Array.isArray(state.pending) ? state : { revision: null, base: null, role: '', open: false, pending: [] }
+    return state && Array.isArray(state.pending) ? state : { revision: null, base: null, edit: false, hidden: false, pending: [] }
   }
 
   #keep(state) {
@@ -100,9 +101,10 @@ export class Store extends EventTarget {
       }
       return
     }
-    const { base, pending, role, open } = this.#state()
-    this.role = role
-    this.open = open
+    const { base, pending, edit, hidden } = this.#state()
+    this.edit = edit
+    this.visible = base !== null
+    this.hidden = hidden
     this.list = pending.reduce((list, { op }) => {
       try {
         return apply(list, op)
@@ -156,51 +158,58 @@ export class Store extends EventTarget {
   async #exchange() {
     const sent = this.#state()
     const batch = sent.pending.slice(0, 100)
-    const before = JSON.stringify([this.status, this.problem, this.role, this.open, this.list])
+    const before = JSON.stringify([this.status, this.problem, this.edit, this.visible, this.hidden, this.list])
     try {
       const answer = batch.length ? await this.request('POST', 'api/changes', { changes: batch })
         : await this.request('GET', 'api/list' + (sent.base ? '?since=' + sent.revision : ''))
       const now = this.#state()
       const done = new Set(batch.map(({ id }) => id))
       const pending = now.pending.filter(({ id }) => !done.has(id))
-      this.#keep({ revision: answer.revision, base: answer.list ? check(answer.list) : now.base, role: answer.role, open: answer.public, pending })
+      this.#keep({ revision: answer.revision, base: answer.list ? check(answer.list) : now.base, edit: answer.edit, hidden: answer.hidden, pending })
       this.status = 'synced'
       this.problem = answer.refused?.length ? 'One change could not be saved: ' + answer.refused[0].error : ''
       if (pending.length) this.#again = true
     } catch (error) {
       if (error.status === 401) {
-        // Signed out here or removed from another device. Keep only changes that were never sent.
-        this.#keep({ revision: null, base: null, role: '', open: false, pending: this.#state().pending })
+        // The page is hidden, or the password changed. Keep only changes that were never sent.
+        this.#keep({ revision: null, base: null, edit: false, hidden: false, pending: this.#state().pending })
         this.status = 'synced'
         this.problem = ''
-        // A public page still shows its list to someone who isn't signed in.
         if (batch.length) await this.#look()
       } else {
         this.status = error.status ? 'failing' : 'offline'
         this.problem = error.status ? error.message : ''
       }
     }
-    if (JSON.stringify([this.status, this.problem, this.role, this.open, this.list]) !== before) this.#tell()
+    if (JSON.stringify([this.status, this.problem, this.edit, this.visible, this.hidden, this.list]) !== before) this.#tell()
   }
 
   async #look() {
     try {
       const answer = await this.request('GET', 'api/list')
-      this.#keep({ ...this.#state(), revision: answer.revision, base: check(answer.list), role: answer.role, open: answer.public })
+      this.#keep({ ...this.#state(), revision: answer.revision, base: check(answer.list), edit: answer.edit, hidden: answer.hidden })
     } catch {}
   }
 
-  async signIn(password, name) {
-    await this.request('POST', 'api/sign-in', { password, name })
+  async unlock(password) {
+    await this.request('POST', 'api/unlock', { password })
+    await this.#restart(this.#state().pending)
+  }
+
+  async lock() {
+    await this.request('POST', 'api/lock', {})
+    await this.#restart([])
+  }
+
+  async #restart(pending) {
     await this.#running
-    this.#keep({ ...this.#state(), revision: null, base: null })
+    this.#keep({ revision: null, base: null, edit: false, hidden: false, pending })
     await this.sync()
     this.#tell()
   }
 
-  async signOut() {
-    await this.request('POST', 'api/sign-out', {})
-    this.#keep({ revision: null, base: null, role: '', open: false, pending: [] })
+  async hide(hidden) {
+    await this.request('POST', 'api/hidden', { hidden })
     await this.sync()
     this.#tell()
   }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Lets an agent or a script read and change a Finderscope list. Needs Node 22.9 or later and nothing else.
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { apply, newId, pathOf, webAddress } from './public/list.js'
@@ -9,7 +10,7 @@ const help = `Usage: node agent.mjs <command>
 
   list                          Show folders and apps
   get                           Print the whole list as JSON
-  add <address>                 Add an app. --name --folder --note --icon --star
+  add <address>                 Add an app, or update it if it's there. --name --folder --note --icon --star
   edit <app>                    Change an app. --name --address --folder --note --icon
   remove <app>                  Remove an app
   star <app>, unstar <app>      Add to or remove from favorites. star --first puts it first
@@ -22,17 +23,18 @@ const help = `Usage: node agent.mjs <command>
 
 Name an app by its name or id, and a folder by its path. Missing folders are created.
 Use an empty value, such as --note "", to clear something.
-Set FINDERSCOPE_URL and FINDERSCOPE_KEY. The owner creates the key under Sharing and devices.`
+Needs FINDERSCOPE_URL and FINDERSCOPE_PASSWORD, from the environment or ~/.config/finderscope.env.
+FINDERSCOPE_NAME is how you appear in the history. Reading a page that isn't hidden needs no password.`
 
 const stop = message => { throw Object.assign(Error(message), { expected: true }) }
 
 async function request(method, path, data) {
-  const { FINDERSCOPE_URL: url, FINDERSCOPE_KEY: key } = process.env
-  if (!url || !key) stop('Set FINDERSCOPE_URL and FINDERSCOPE_KEY')
+  const { FINDERSCOPE_URL: url, FINDERSCOPE_PASSWORD: password, FINDERSCOPE_NAME: name } = process.env
+  if (!url) stop('Set FINDERSCOPE_URL')
   const address = new URL('/api/' + path, url)
   if (address.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(address.hostname)) stop('FINDERSCOPE_URL must start with https://')
   const response = await fetch(address, { method, redirect: 'error', signal: AbortSignal.timeout(20000),
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: data && JSON.stringify(data) })
+    headers: { 'Content-Type': 'application/json', ...(password && { Authorization: 'Bearer ' + password }), ...(name && { 'X-Name': name }) }, body: data && JSON.stringify(data) })
   const answer = await response.json().catch(() => null)
   if (!response.ok || !answer) stop(answer?.error ?? 'The server answered ' + response.status)
   return answer
@@ -75,9 +77,12 @@ export function plan(list, command, args, options) {
   }
   if (command === 'add') {
     const url = address(args[0])
-    const app = { id: newId(), name: new URL(url).hostname.replace(/^www\./, ''), ...set(), url }
-    ops.push({ type: 'app.add', app })
-    if (options.star) ops.push({ type: 'star', id: app.id })
+    const values = set()
+    const old = list.apps.find(app => app.url === url)
+    const id = old?.id ?? newId()
+    if (!old) ops.push({ type: 'app.add', app: { id, name: new URL(url).hostname.replace(/^www\./, ''), ...values, url } })
+    else if (Object.entries(values).some(([key, value]) => (old[key] ?? '') !== (value ?? ''))) ops.push({ type: 'app.edit', id, set: values })
+    if (options.star && !list.favorites.includes(id)) ops.push({ type: 'star', id })
   } else if (command === 'edit') {
     const { id } = findApp(list, args[0])
     const values = set()
@@ -99,6 +104,7 @@ export function plan(list, command, args, options) {
 }
 
 async function send(ops) {
+  if (!ops.length) return console.log('Nothing to change')
   const op = ops.length === 1 ? ops[0] : { type: 'batch', ops }
   const answer = await request('POST', 'changes', { changes: [{ id: newId(), op }] })
   if (answer.refused.length) stop(answer.refused[0].error)
@@ -107,6 +113,8 @@ async function send(ops) {
 }
 
 async function main() {
+  const file = homedir() + '/.config/finderscope.env'
+  if (existsSync(file)) process.loadEnvFile(file)
   const { values, positionals: [command, ...args] } = parseArgs({ allowPositionals: true, options: {
     ...Object.fromEntries(['name', 'address', 'folder', 'note', 'icon'].map(key => [key, { type: 'string' }])),
     star: { type: 'boolean' }, first: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } })

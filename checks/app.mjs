@@ -294,16 +294,16 @@ test('touch: holding opens the menu, scrolling does not, and dragging reorders',
   assert.deepEqual(problems, [])
 })
 
-test('devices and an agent share one list, and changes made offline arrive later', async t => {
-  synced = { env: { DB: database(), OWNER_PASSWORD: password }, down: false }
+test('a phone, a laptop and an agent share one list, and changes made offline arrive later', async t => {
+  synced = { env: { DB: database(), PASSWORD: password }, down: false }
   t.after(() => { synced = null })
-  const signIn = async one => {
-    await one.click('Sign in')
-    await one.fill('Owner’s password', 'wrong password')
-    await one.click('Sign in', one.page.locator('#form'))
+  const unlock = async one => {
+    await one.page.getByRole('button', { name: /^(Edit this page|Unlock)$/ }).first().click()
+    await one.fill('Password', 'wrong password')
+    await one.click('Unlock', one.page.locator('#form'))
     await one.page.getByText('not right').waitFor()
-    await one.fill('Owner’s password', password)
-    await one.click('Sign in', one.page.locator('#form'))
+    await one.fill('Password', password)
+    await one.click('Unlock', one.page.locator('#form'))
     await one.page.getByRole('button', { name: 'Menu' }).waitFor()
   }
   const add = async (one, address) => {
@@ -311,25 +311,30 @@ test('devices and an agent share one list, and changes made offline arrive later
     await one.fill('Web address', address)
     await one.click('Add', one.page.locator('#form'))
   }
-  const sees = (one, text) => one.page.locator('.row strong', { hasText: text }).waitFor()
+  const sees = (one, text) => one.page.locator('.row strong, .grid strong', { hasText: text }).first().waitFor()
   const look = one => one.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const agent = async (...args) => (await promisify(execFile)('node', [new URL('../app/agent.mjs', import.meta.url).pathname, ...args],
+    { env: { ...process.env, HOME: '/nonexistent', FINDERSCOPE_URL: url, FINDERSCOPE_PASSWORD: password, FINDERSCOPE_NAME: 'Helper' } })).stdout
 
-  const phone = await start(t)
-  await phone.page.getByText('This page is private').waitFor()
-  await signIn(phone)
-  await add(phone, 'one.example.com')
-  await sees(phone, 'one.example.com')
+  const service = ['add', 'four.example.com', '--name', 'Four', '--folder', 'Work/Tools', '--icon', 'key', '--star']
+  await agent(...service)
+  assert.match(await agent(...service), /Nothing to change/)
+  assert.match(await agent('add', 'four.example.com', '--note', 'Updated'), /Edited Four/)
+  assert.equal((await agent('list')).match(/four\.example\.com/g).length, 1)
+  await assert.rejects(agent('remove', 'Nothing'), /No app named/)
+
   const laptop = await start(t)
-  await signIn(laptop)
-  await sees(laptop, 'one.example.com')
-
+  await sees(laptop, 'Four')
+  assert.deepEqual(await laptop.page.getByRole('button').evaluateAll(all => all.map(b => b.getAttribute('aria-label'))), ['Edit this page'])
+  const phone = await start(t)
+  await unlock(phone)
   synced.down = true
   await add(phone, 'two.example.com')
   await phone.page.getByText('1 change saved here').waitFor()
   await phone.page.reload()
   await sees(phone, 'two.example.com')
   synced.down = false
-  await add(laptop, 'three.example.com')
+  await agent('add', 'three.example.com')
   await look(phone)
   await sees(phone, 'three.example.com')
   await phone.page.locator('#status').waitFor({ state: 'hidden' })
@@ -337,35 +342,14 @@ test('devices and an agent share one list, and changes made offline arrive later
   await sees(laptop, 'two.example.com')
 
   await phone.click('Menu')
-  await phone.click('Sharing and devices')
-  await phone.page.getByLabel('Agent name').fill('Helper')
-  await phone.click('Add agent')
-  const env = Object.fromEntries((await phone.page.locator('pre').textContent()).split('\n').map(line => line.split('=')))
-  const agent = async (...args) => (await promisify(execFile)('node', [new URL('../app/agent.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, ...env } })).stdout
-  await agent('add', 'four.example.com', '--name', 'Four', '--folder', 'Work/Tools', '--icon', 'key', '--star')
-  assert.match(await agent('list'), /Work\/Tools[\s\S]*Four/)
-  await assert.rejects(agent('remove', 'Nothing'), /No app named/)
-  await phone.page.keyboard.press('Escape')
-  await look(phone)
-  await phone.page.locator('.grid strong', { hasText: 'Four' }).waitFor()
+  await phone.click('Hide from visitors')
+  await phone.page.getByText('Only people with the password').waitFor()
+  await look(laptop)
+  await laptop.page.getByText('This page is hidden').waitFor()
+  assert.ok(!(await laptop.page.evaluate(() => JSON.stringify(localStorage))).includes('Four'))
+  await unlock(laptop)
+  await sees(laptop, 'Four')
 
-  const guest = await start(t)
-  await guest.page.getByText('This page is private').waitFor()
-  assert.equal(await guest.page.getByText('Four').count(), 0)
-  await phone.click('Menu')
-  await phone.click('Sharing and devices')
-  await phone.page.getByLabel('Anyone with the link').check()
-  await phone.page.waitForTimeout(200)
-  await look(guest)
-  await guest.page.locator('.grid strong', { hasText: 'Four' }).waitFor()
-  assert.deepEqual(await guest.page.getByRole('button').evaluateAll(all => all.map(b => b.getAttribute('aria-label'))), ['Owner sign-in'])
-  await phone.page.getByLabel('Anyone with the link').uncheck()
-  await phone.page.waitForTimeout(200)
-  await look(guest)
-  await guest.page.getByText('This page is private').waitFor()
-  assert.ok(!(await guest.page.evaluate(() => JSON.stringify(localStorage))).includes('Four'))
-
-  await phone.click('Close')
   await phone.click('Menu')
   await phone.click('Recent changes')
   await phone.page.getByText('Helper, just now').first().waitFor()
@@ -375,8 +359,7 @@ test('devices and an agent share one list, and changes made offline arrive later
   await look(laptop)
   await laptop.page.locator('.grid').waitFor({ state: 'detached' })
   await phone.click('Menu')
-  await phone.click('Sharing and devices')
-  await phone.click('Sign out here')
-  await phone.page.getByText('This page is private').waitFor()
-  for (const one of [phone, laptop, guest]) assert.deepEqual(one.problems.filter(text => !/Failed to load resource/.test(text)), [])
+  await phone.click('Stop editing on this device')
+  await phone.page.getByText('This page is hidden').waitFor()
+  for (const one of [phone, laptop]) assert.deepEqual(one.problems.filter(text => !/Failed to load resource/.test(text)), [])
 })
