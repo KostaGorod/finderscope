@@ -2,6 +2,8 @@
 
 A private start page for the apps you run. It's named after the small scope on top of a telescope that helps you aim: it shows you where an app is, and each app still handles its own login. Search it, browse folders, and star the ones you use. It's one Cloudflare Worker behind Cloudflare Access, and only one Google account can open it. It has no npm dependencies.
 
+**[Try the demo](https://kostagorod.github.io/finderscope/)**. Add, edit, star and remove apps. Everything stays in your browser. In your own copy, the app list is an encrypted file you edit.
+
 <p>
   <img width="31%" src="docs/screenshots/home.png" alt="Home screen with favorites, search and folders">
   <img width="31%" src="docs/screenshots/edit.png" alt="Editing favorites by tapping stars">
@@ -75,7 +77,9 @@ Stars live in D1 and sync between your devices. An open page picks up changes wi
 
 ## Tests
 
-`./launcher check` runs the unit tests on the example data. `node checks/mobile.mjs` tests the page in Chromium at phone size and needs Playwright.
+`./launcher check` runs the unit tests on the example data. `node checks/mobile.mjs` tests the page in Chromium at phone size, and `node checks/demo.mjs` tests the demo. Both need Playwright.
+
+`node demo/build.mjs site` builds the demo from [demo/](demo/). GitHub publishes it after each merge to `main`.
 
 ## License
 
