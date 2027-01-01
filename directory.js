@@ -136,6 +136,7 @@ function item(app, tile = false, fullPath = false) {
   star.onclick = () => {
     toggleFavorite(id)
     star.setAttribute('aria-pressed', favorites.includes(id))
+    star.classList.toggle('starred', favorites.includes(id))
   }
   row.append(star)
   return row
@@ -240,7 +241,7 @@ function render() {
     for (const [name, children] of [...groups].sort(([a], [b]) => rank(a) - rank(b))) {
       const button = el('button')
       button.setAttribute('aria-label', name + ', ' + count(children.length))
-      button.append(icon('folder', 'folder'), el('strong', name), el('small', String(children.length)), icon('next', 'next'))
+      button.append(icon(!path.length && folderIcons[name] || 'folder', 'folder'), el('strong', name), el('small', String(children.length)), icon('next', 'next'))
       button.onclick = () => openFolder([...path, name])
       folders.append(button)
     }
@@ -252,11 +253,24 @@ function render() {
   }
 }
 
+const depth = () => location.hash.slice(1).split('/').filter(Boolean).length
+let level = depth()
+
+// Folders come into focus from the side you moved toward.
+function arrive() {
+  const from = Math.sign(depth() - level) * 14
+  level = depth()
+  if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    view.animate([{ opacity: 0, filter: 'blur(3px)', translate: from + 'px 0' }, { opacity: 1, filter: 'blur(0)', translate: '0 0' }],
+      { duration: 240, easing: 'cubic-bezier(.16, 1, .3, 1)' })
+}
+
 function reset() {
   input.value = ''
   editing = false
   input.blur()
   render()
+  arrive()
   window.scrollTo(0, 0)
   const title = view.querySelector('h2')
   if (title) {
@@ -265,11 +279,14 @@ function reset() {
   }
 }
 
+const search = document.querySelector('#search')
+const pinned = () => [toolbar, search].find(part => getComputedStyle(part).position === 'sticky')
+
 function revealFocus() {
   const active = document.activeElement
   if (!view.contains(active) || !active.matches(':focus-visible')) return
   const box = active.getBoundingClientRect()
-  const top = Math.max(0, toolbar.getBoundingClientRect().bottom) + 6
+  const top = Math.max(0, pinned()?.getBoundingClientRect().bottom ?? 0) + 6
   if (box.top < top) window.scrollBy(0, box.top - top)
   else if (box.bottom > innerHeight - 6) window.scrollBy(0, box.bottom - innerHeight + 6)
 }
@@ -282,10 +299,13 @@ function doneEditing() {
 editor.querySelector('button').onclick = doneEditing
 view.addEventListener('focusin', revealFocus)
 new ResizeObserver(() => {
-  const sticky = getComputedStyle(toolbar).position === 'sticky'
-  document.documentElement.style.scrollPaddingTop = (sticky ? toolbar.offsetHeight + 8 : 8) + 'px'
+  const bar = pinned()
+  const offset = bar ? bar.offsetHeight + (parseFloat(getComputedStyle(bar).top) || 0) : 0
+  document.documentElement.style.scrollPaddingTop = offset + 8 + 'px'
   revealFocus()
 }).observe(toolbar)
+window.addEventListener('scroll', () =>
+  search.classList.toggle('scrolled', pinned() === search && scrollY > search.parentElement.offsetTop + 60), { passive: true })
 
 document.querySelector('h1 img').src = document.querySelector('link[rel=icon]').href
 document.querySelector('#private').prepend(icon('lock'))
