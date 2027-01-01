@@ -21,6 +21,9 @@ const symbols = {
   out: 'M6 18 18 6M7 6h11v11',
   star: 'M12 2l3.1 6.5 7.1 1-5.1 5 1.2 7L12 18l-6.3 3.5 1.2-7-5.1-5 7.1-1Z',
   scope: 'M2.8 19.1L12 9.9L16.2 14.1L7 23.3ZM1 13.1L7.4 6.7L9.5 8.8L3.1 15.2ZM4.6 13.8L6.3 15.6M8.1 10.3L9.9 12M20 1.5q.5 2.5 3 3-2.5.5-3 3-.5-2.5-3-3 2.5-.5 3-3Z',
+  copy: 'M9 9h11v12H9zM15 9V3H4v12h5',
+  share: 'M12 15V3M7 8l5-5 5 5M5 12v9h14v-9',
+  first: 'M5 3h14M12 21V8M6 14l6-6 6 6',
   folder: 'M2 7V6a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',
   edit: 'M11 3H5v18h14v-8 M9 15l1-4 9-9 3 3-9 9Z M16 5l3 3',
   pulse: 'M2 12h5l3-9 4 18 3-9h5',
@@ -102,6 +105,7 @@ function item(app, tile = false, fullPath = false) {
   const { id, path, title, info, tail } = app
   const a = el('a')
   a.href = app.url
+  a.dataset.app = id
   a.target = '_blank'
   a.rel = 'noopener noreferrer'
   const external = el('span', 'Opens in a new tab', 'sr-only')
@@ -307,6 +311,92 @@ new ResizeObserver(() => {
 window.addEventListener('scroll', () =>
   search.classList.toggle('scrolled', pinned() === search && scrollY > search.parentElement.offsetTop + 60), { passive: true })
 
+const menu = document.querySelector('#menu')
+let hold
+let armed = false
+
+function openMenu(link, point) {
+  const app = byId.get(link.dataset.app)
+  const starred = favorites.includes(app.id)
+  const here = !input.value.trim() && location.hash === (app.path.length ? route(app.path) : '')
+  const head = el('div', '', 'about')
+  head.append(el('strong', app.title), el('small', new URL(app.url).hostname))
+  const open = el('a')
+  open.href = app.url
+  open.target = '_blank'
+  open.rel = 'noopener noreferrer'
+  open.append(icon('out'), el('span', 'Open'))
+  open.onclick = () => menu.close()
+  const action = (symbol, text, run) => {
+    const button = el('button')
+    button.append(icon(symbol), el('span', text))
+    button.onclick = () => run(button)
+    return button
+  }
+  const then = run => () => {
+    menu.close()
+    run()
+  }
+  const items = [open, action('copy', 'Copy link', async button => {
+    let text = 'Link copied'
+    try {
+      await navigator.clipboard.writeText(app.url)
+    } catch {
+      text = 'Could not copy'
+    }
+    button.querySelector('span').textContent = feedback.textContent = text
+    setTimeout(() => button.isConnected && menu.close(), 800)
+  })]
+  if (navigator.share)
+    items.push(action('share', 'Share', then(() => navigator.share({ title: app.title, url: app.url }).catch(() => {}))))
+  items.push(action('star', starred ? 'Remove from favorites' : 'Add to favorites', then(() => changeFavorite(app.id, !starred))))
+  if (starred && favorites[0] !== app.id) items.push(action('first', 'Move to first', then(() => changeFavorite(app.id, 'first'))))
+  if (!here) items.push(action('folder', 'Go to ' + app.path.at(-1), then(() => openFolder(app.path))))
+  menu.setAttribute('aria-label', 'Actions for ' + app.title)
+  menu.replaceChildren(head, ...items)
+  armed = false
+  menu.showModal()
+  const box = link.getBoundingClientRect()
+  const [width, height] = [menu.offsetWidth, menu.offsetHeight]
+  const top = point ? point.y : box.bottom + 8 + height < innerHeight ? box.bottom + 8 : box.top - height - 8
+  menu.style.left = Math.max(10, Math.min(point ? point.x : box.left, innerWidth - width - 10)) + 'px'
+  menu.style.top = Math.max(10, Math.min(top, innerHeight - height - 10)) + 'px'
+}
+
+const release = () => clearTimeout(hold?.timer)
+view.addEventListener('pointerdown', event => {
+  release()
+  hold = null
+  const link = event.target.closest('a[data-app]')
+  if (!link || event.pointerType === 'mouse' || !event.isPrimary) return
+  hold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => {
+    if (menu.open || !link.isConnected) return
+    navigator.vibrate?.(10)
+    openMenu(link)
+  }, 450) }
+})
+view.addEventListener('pointermove', event => {
+  if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 10) release()
+})
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, release)
+view.addEventListener('contextmenu', event => {
+  const link = event.target.closest('a[data-app]')
+  if (!link) return
+  event.preventDefault()
+  release()
+  // Long presses and the keyboard open it beside the app, a mouse opens it at the pointer.
+  if (!menu.open) openMenu(link, event.pointerType === 'mouse' && event.button === 2 ? { x: event.clientX, y: event.clientY } : null)
+})
+// Lifting the finger after a hold must not open the app or close the menu.
+view.addEventListener('click', event => {
+  if (menu.open) event.preventDefault()
+}, true)
+menu.addEventListener('pointerdown', () => { armed = true })
+menu.addEventListener('click', event => {
+  if (armed && event.target === menu) menu.close()
+})
+window.addEventListener('resize', () => menu.close())
+
 document.querySelector('h1 img').src = document.querySelector('link[rel=icon]').href
 document.querySelector('#private').prepend(icon('lock'))
 input.before(icon('search'))
@@ -320,7 +410,7 @@ input.oninput = render
 history.scrollRestoration = 'manual'
 window.addEventListener('popstate', reset)
 window.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return
+  if (event.key !== 'Escape' || menu.open) return
   if (editing && !input.value) doneEditing()
   else clear.click()
 })
