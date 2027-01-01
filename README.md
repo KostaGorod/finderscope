@@ -69,6 +69,8 @@ If you change the URL of an app without an `id`, add `"id"` with the old URL or 
 
 ## Favorites
 
+Hold an app, or right-click it, to copy or share its link, star it, move it to the front of your favorites or go to its folder.
+
 Stars live in D1 and sync between your devices. An open page picks up changes within 30 seconds, or when you switch back to it. If two devices change the same star, the last one wins. Offline changes wait in the browser until you reconnect.
 
 ## Tests

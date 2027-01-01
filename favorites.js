@@ -33,7 +33,7 @@ function savedList(key) {
 function savedChanges() {
   const changes = readSaved(pendingKey)
   if (!Array.isArray(changes)) return new Map()
-  return new Map(changes.filter(pair => Array.isArray(pair) && validIds.has(pair[0]) && typeof pair[1] === 'boolean'))
+  return new Map(changes.filter(pair => Array.isArray(pair) && validIds.has(pair[0]) && [true, false, 'first'].includes(pair[1])))
 }
 
 let legacy = savedList(legacyKey)
@@ -44,22 +44,35 @@ let refreshRequested = false
 let extras = []
 
 function withChanges(ids) {
-  const result = new Set(ids)
-  for (const [id, add] of pending) {
-    if (add) result.add(id)
-    else result.delete(id)
+  let result = [...ids]
+  for (const [id, change] of pending) {
+    if (change === true && result.includes(id)) continue
+    result = result.filter(other => other !== id)
+    if (change === 'first') result.unshift(id)
+    else if (change) result.push(id)
   }
-  return [...result]
+  return result
 }
 
-function queueFavorite(id, add) {
-  pending.set(id, add)
+// A change is true to add, false to remove, or 'first' to move to the front.
+function queueFavorite(id, change) {
+  pending.delete(id)
+  pending.set(id, change)
   save(pendingKey, [...pending])
   favorites = withChanges(favorites)
 }
 
 function toggleFavorite(id) {
   queueFavorite(id, !favorites.includes(id))
+  syncFavorites()
+}
+
+function changeFavorite(id, change) {
+  const shown = favorites
+  queueFavorite(id, change)
+  const next = favorites
+  favorites = shown
+  showFavorites(next)
   syncFavorites()
 }
 
