@@ -1,9 +1,0 @@
-[Unit]
-Description=Prepare verified inputs for the daily Talos launcher job
-
-[Timer]
-OnCalendar=*-*-* 05:25:00 UTC
-AccuracySec=5s
-
-[Install]
-WantedBy=timers.target

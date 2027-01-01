@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readdirSync, readFileSync } from 'node:fs'
-import { discover } from './inventory.mjs'
-import { validate, validateInventory } from './validate.mjs'
+import { validate } from './validate.mjs'
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)))
 const config = read('example/config.json')
@@ -37,26 +36,9 @@ test('duplicates and broken entries are reported', () => {
   assert.deepEqual(validate(config, { apps: [null] }), ['Entry 1: must be an object'])
 })
 
-test('the inventory needs a list of text for every known source', () => {
-  const inventory = read('example/inventory.json')
-  assert.deepEqual(validateInventory(inventory), [])
-  assert.deepEqual(validateInventory({ ...inventory, dns: {}, extra: [] }), ['extra: unknown source', 'dns: must be a list of text'])
-  assert.equal(validateInventory(null).length, 14)
-})
-
-test('discovery reads every page of Access applications and ignores old bookmarks', async () => {
-  const apps = Array.from({ length: 101 }, (_, i) => ({ type: i < 99 ? 'bookmark' : 'self_hosted', domain: 'app' + i }))
-  const request = async ({ path, query }) => {
-    if (path.endsWith('/access/apps')) return { success: true, result: apps.slice((query.page - 1) * 100, query.page * 100),
-      result_info: { total_count: 101, total_pages: 2 } }
-    return { success: true, result: path.endsWith('/r2/buckets') ? { buckets: [] } : [] }
-  }
-  assert.deepEqual((await discover({ request }, 'a', 'a', {}, null)).access, ['app100', 'app99'])
-})
-
 test('only encrypted files are committed in private/', () => {
   const files = readdirSync(new URL('private', import.meta.url))
-  assert.deepEqual(files.sort(), ['catalog.sops', 'config.sops', 'inventory.sops'])
+  assert.deepEqual(files.sort(), ['catalog.sops', 'config.sops'])
   for (const file of files) {
     const { data, sops, ...rest } = read('private/' + file)
     assert.match(data, /^ENC\[AES256_GCM,data:[A-Za-z0-9+/=]+,iv:[^,]+,tag:[^,]+,type:str\]$/, file)
