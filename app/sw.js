@@ -1,0 +1,25 @@
+// Keeps a copy of the page so it opens without a connection. The list itself is not stored here.
+const cache = 'finderscope-1'
+const files = ['./', 'main.js', 'list.js', 'icons.js', 'style.css', 'examples.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'space-grotesk.woff2']
+
+self.addEventListener('install', event => {
+  self.skipWaiting()
+  event.waitUntil(caches.open(cache).then(store => store.addAll(files)))
+})
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+self.addEventListener('fetch', event => {
+  const { request } = event
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return
+  event.respondWith((async () => {
+    const store = await caches.open(cache)
+    try {
+      const response = await fetch(request)
+      if (response.ok && !response.redirected) event.waitUntil(store.put(request, response.clone()))
+      return response
+    } catch (error) {
+      const saved = await store.match(request, { ignoreSearch: true })
+      if (saved) return saved
+      throw error
+    }
+  })())
+})
