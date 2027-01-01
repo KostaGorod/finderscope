@@ -1,0 +1,33 @@
+{
+  "apps": [
+    {"name": "Stellarium · Live map of tonight's sky", "url": "https://stellarium-web.org/", "tags": ["Astronomy"], "folder": "Astronomy", "favorite": 1, "icon": "star"},
+    {"name": "Astronomy Picture of the Day", "url": "https://apod.nasa.gov/apod/astropix.html", "tags": ["Astronomy"], "folder": "Astronomy", "icon": "draw"},
+    {"name": "Heavens-Above · Satellite passes over you", "url": "https://www.heavens-above.com/", "tags": ["Astronomy"], "folder": "Astronomy", "icon": "scope"},
+    {"name": "Spot the Station · See the ISS fly by", "url": "https://www.nasa.gov/spot-the-station/", "tags": ["Astronomy"], "folder": "Astronomy", "icon": "globe"},
+    {"name": "Webb images", "url": "https://webbtelescope.org/images", "tags": ["Astronomy"], "folder": "Astronomy", "icon": "star"},
+    {"name": "Excalidraw · Quick sketches", "url": "https://excalidraw.com/", "tags": ["Design"], "folder": "Design", "favorite": 2},
+    {"name": "tldraw · Whiteboard", "url": "https://www.tldraw.com/", "tags": ["Design"], "folder": "Design", "icon": "draw"},
+    {"name": "Photopea · Photo editor", "url": "https://www.photopea.com/", "tags": ["Design"], "folder": "Design", "icon": "edit"},
+    {"name": "Squoosh · Shrink images", "url": "https://squoosh.app/", "tags": ["Design"], "folder": "Design", "icon": "archive"},
+    {"name": "SVGOMG · Shrink SVG files", "url": "https://jakearchibald.github.io/svgomg/", "tags": ["Design"], "folder": "Design", "icon": "code"},
+    {"name": "GitHub", "url": "https://github.com/", "tags": ["Dev tools"], "folder": "Dev tools/Build"},
+    {"name": "regex101 · Test regular expressions", "url": "https://regex101.com/", "tags": ["Dev tools"], "folder": "Dev tools/Build", "favorite": 3, "icon": "code"},
+    {"name": "CyberChef · Decode and convert data", "url": "https://gchq.github.io/CyberChef/", "tags": ["Dev tools"], "folder": "Dev tools/Build", "icon": "terminal"},
+    {"name": "crontab.guru · Explain cron schedules", "url": "https://crontab.guru/", "tags": ["Dev tools"], "folder": "Dev tools/Build", "icon": "clock"},
+    {"name": "DevDocs · Many API docs in one place", "url": "https://devdocs.io/", "tags": ["Dev tools"], "folder": "Dev tools/Docs", "icon": "file"},
+    {"name": "MDN · Web documentation", "url": "https://developer.mozilla.org/", "tags": ["Dev tools"], "folder": "Dev tools/Docs", "icon": "file"},
+    {"name": "Can I use · Browser support", "url": "https://caniuse.com/", "tags": ["Dev tools"], "folder": "Dev tools/Docs", "icon": "admin"},
+    {"name": "Kubernetes docs", "url": "https://kubernetes.io/docs/home/", "tags": ["Dev tools"], "folder": "Dev tools/Docs", "icon": "diagram"},
+    {"name": "ArchWiki · Linux answers", "url": "https://wiki.archlinux.org/", "tags": ["Dev tools"], "folder": "Dev tools/Docs", "icon": "terminal"},
+    {"name": "GitHub status", "url": "https://www.githubstatus.com/", "tags": ["Status"], "folder": "Status", "icon": "pulse"},
+    {"name": "Cloudflare status", "url": "https://www.cloudflarestatus.com/", "tags": ["Status"], "folder": "Status", "icon": "cloud"},
+    {"name": "Speed test · By Cloudflare", "url": "https://speed.cloudflare.com/", "tags": ["Status"], "folder": "Status", "favorite": 4, "icon": "clock"},
+    {"name": "Grafana Play · Live example dashboards", "url": "https://play.grafana.org/", "tags": ["Status"], "folder": "Status"},
+    {"name": "Wikipedia", "url": "https://www.wikipedia.org/", "tags": ["Everyday"], "folder": "Everyday", "icon": "globe"},
+    {"name": "OpenStreetMap", "url": "https://www.openstreetmap.org/", "tags": ["Everyday"], "folder": "Everyday", "icon": "globe"},
+    {"name": "DeepL · Translate text", "url": "https://www.deepl.com/translator", "tags": ["Everyday"], "folder": "Everyday", "icon": "chat"},
+    {"name": "Wolfram Alpha · Answers and math", "url": "https://www.wolframalpha.com/", "tags": ["Everyday"], "folder": "Everyday", "icon": "graph"},
+    {"name": "Time.is · Exact time anywhere", "url": "https://time.is/", "tags": ["Everyday"], "folder": "Everyday", "icon": "clock"},
+    {"name": "Hacker News", "url": "https://news.ycombinator.com/", "tags": ["Everyday"], "folder": "Everyday", "icon": "chat"}
+  ]
+}

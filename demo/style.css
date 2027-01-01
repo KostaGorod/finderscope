@@ -1,0 +1,16 @@
+
+#try { display: flex; align-items: center; justify-content: space-between; gap: 4px var(--gap); margin-top: 14px; color: var(--muted); font-size: var(--caption) }
+#try button, footer button, footer a { color: var(--focus); font-weight: 570; flex: none }
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 20px; margin-top: 28px; font-size: var(--caption) }
+footer a { display: inline-flex; align-items: center; min-height: 44px }
+#app-form {
+  width: min(360px, calc(100vw - 20px)); padding: 20px; color: var(--text); background: var(--raised);
+  border: 1px solid rgb(255 255 255 / 9%); border-radius: var(--radius);
+}
+#app-form::backdrop { background: rgb(8 7 11 / 60%) }
+#app-form label { display: block; margin-top: 14px; color: var(--detail); font-size: var(--caption) }
+#app-form input { margin-top: 5px; padding: 0 14px; border: 1px solid #77717f; border-radius: 12px; background: var(--page) }
+#app-form [role=alert] { min-height: 1.4em; margin-top: 10px; padding: 0; color: var(--warning); font-size: var(--caption) }
+#app-form .choices { display: flex; justify-content: end; gap: 8px; margin-top: 8px }
+#app-form .choices button { padding: 0 18px; border-radius: 999px; font-weight: 600 }
+#app-form [type=submit] { background: var(--accent); color: var(--page) }
