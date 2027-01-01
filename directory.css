@@ -39,7 +39,7 @@ header, #private, .bar, nav, .favorites a > span:first-child, .row, .row a, butt
 header, .bar, .favorites a > span:first-child, #sync { justify-content: space-between }
 header, .bar, nav { flex-wrap: wrap; gap: 0 var(--gap) }
 h1, h2, p { margin: 0 }
-h1 { font-size: 1.75rem; font-weight: 690; letter-spacing: -.035em }
+h1 { display: flex; align-items: center; gap: 10px; font-size: 1.75rem; font-weight: 690; letter-spacing: -.035em }
 h2 { font-size: 1.125rem; font-weight: 640; letter-spacing: -.02em }
 #private, small, .bar span, p, nav { color: var(--muted); font-size: var(--caption) }
 #private { gap: 5px; font-weight: 500 }
@@ -123,6 +123,9 @@ nav:not(:empty) + #view > .bar:first-child { margin-top: 0 }
 .row button:not(.toggle) .star { margin: 0 }
 [aria-pressed=true] .star { color: var(--warning); fill: currentColor }
 p { font-size: var(--action); padding: 12px 0 }
+.empty { display: grid; justify-items: center; text-align: center; padding: 20px 0 12px }
+.empty svg { width: 64px; height: 64px; stroke-width: 1.1; color: var(--warning); margin-bottom: 10px }
+.empty p { padding: 4px 0 14px }
 .reset-search { color: var(--focus); padding-inline: var(--gap); background: var(--surface) }
 h2:focus-visible { border-radius: 3px; outline-offset: 3px }
 @media (hover: hover) {
@@ -133,6 +136,8 @@ h2:focus-visible { border-radius: 3px; outline-offset: 3px }
 button:active, a:active { background: var(--raised) }
 @media (max-width: 365px) {
   main { --inset: 12px; --gap: 9px }
+  h1 { font-size: 1.5rem; gap: 8px }
+  h1 img { width: 28px; height: 28px }
   .favorites { gap: 8px }
   .favorites a { padding: 10px }
 }

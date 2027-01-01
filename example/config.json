@@ -5,7 +5,7 @@
   "policy": "00000000-0000-0000-0000-000000000002",
   "directory": {
     "host": "apps.example.com",
-    "worker": "my-apps",
+    "worker": "finderscope",
     "application": "00000000-0000-0000-0000-000000000003",
     "database": "00000000-0000-0000-0000-000000000004"
   },

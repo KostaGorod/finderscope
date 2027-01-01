@@ -36,7 +36,7 @@ export function validate(config, catalog) {
       continue
     }
     once('url', url.href)
-    if (url.hostname === config.directory.host) fail('is My apps itself')
+    if (url.hostname === config.directory.host) fail('is this page itself')
     once('id', app.id ?? app.url)
     if (url.username || url.password || url.hash) fail('url must not contain a login or #fragment')
     for (const key of url.searchParams.keys())

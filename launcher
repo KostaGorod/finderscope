@@ -3,7 +3,7 @@
 # ./launcher save      Check your edits, encrypt them and delete the readable copies.
 # ./launcher discard   Delete the readable copies without saving.
 # ./launcher check     Run the tests. Works anywhere with Node 24.
-# ./launcher publish   Publish main to My apps now. Development VM only.
+# ./launcher publish   Publish main to the live page now. Development VM only.
 set -eu
 cd "$(dirname "$0")"
 case "${1:-}" in
