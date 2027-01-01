@@ -153,18 +153,9 @@ form select:disabled { opacity: .5 }
 .choices { display: flex; justify-content: end; gap: 8px; margin-top: 8px }
 .choices .quiet { background: none }
 .sheet > .bar { margin: -8px -10px 6px 0 }
-.sheet > p { margin: 8px 0 12px; color: var(--detail); font-size: .9375rem }
-.sheet h3 { margin: 22px 0 4px; font: 600 1rem/1.3 var(--heading) }
-.sheet form { padding: 0 }
 .entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--edge) }
 .entry:last-child { border: 0 }
 .entry .text { flex: none; padding: 0 2px }
-.inline { display: flex; gap: 8px; margin-top: 10px }
-.inline input { min-width: 0 }
-.inline button { flex: none }
-.sheet .quiet { background: var(--line) }
-.leave { margin-top: 14px }
-.sheet pre { margin: 0; padding: 14px; overflow-wrap: anywhere; white-space: pre-wrap; background: var(--page); border-radius: 12px; font-size: .8125rem }
 #toast {
   position: fixed; inset: auto 0 max(18px, env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 4px;
   width: fit-content; max-width: calc(100vw - 24px); min-height: 48px; margin: auto; padding: 0 20px; color: var(--page); background: var(--text);

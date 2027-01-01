@@ -110,16 +110,16 @@ const appList = (apps, where) => h('div.list', null, ...apps.toSorted(byName).ma
 function render() {
   const query = input.value.trim().toLowerCase()
   const here = current()
-  visitor = previewing || store.role !== 'owner'
+  visitor = previewing || !store.edit
   if (query || visitor) mode = ''
   drawActions()
   nav.replaceChildren()
   view.replaceChildren()
   drawStatus()
-  $('#search').hidden = !store.role
-  if (!store.role) return view.append(blank(store.status === 'synced' ? 'This page is private' : 'Can’t reach the server',
-    store.status === 'synced' ? 'Sign in with the owner’s password to see it.' : store.problem || 'Check your connection. It will try again by itself.',
-    store.status === 'synced' && button('.solid', 'key', 'Sign in', signIn)))
+  $('#search').hidden = !store.visible
+  if (!store.visible) return view.append(blank(store.status === 'synced' ? 'This page is hidden' : 'Can’t reach the server',
+    store.status === 'synced' ? 'Enter the password to see it.' : store.problem || 'Check your connection. It will try again by itself.',
+    store.status === 'synced' && button('.solid', 'lock', 'Unlock', unlock)))
   if (query) return drawResults(query)
   const folders = list.folders.filter(folder => folder.parent === here)
   const apps = list.apps.filter(app => app.folder === here)
@@ -178,7 +178,7 @@ function drawResults(query) {
 
 function drawActions() {
   $('#actions').replaceChildren(...(previewing ? [button('.quiet', 'eye', 'Stop preview', () => preview(false))]
-    : visitor ? [store.role && iconButton('key', 'Owner sign-in', signIn)].filter(Boolean)
+    : visitor ? [store.visible && iconButton('edit', 'Edit this page', unlock)].filter(Boolean)
     : [iconButton('plus', 'Add app', () => appForm(null, current()), '.accent'), iconButton('more', 'Menu', event => openMenu(mainMenu(), event.currentTarget), '.dots')]))
 }
 
@@ -273,9 +273,10 @@ const mainMenu = () => ({
     ['upload', 'Import list', importList],
     ['eye', 'Preview as a visitor', () => preview(true)],
     store.server && ['clock', 'Recent changes', showHistory],
-    store.server && ['people', 'Sharing and devices', showSharing],
+    store.server && ['lock', store.hidden ? 'Show to visitors' : 'Hide from visitors', () => tryServer(() => store.hide(!store.hidden), store.hidden ? 'Anyone with the link can see this page' : 'Only people with the password can see this page')],
     list.apps.length || list.folders.length ? ['trash', 'Start with an empty list', () => attempt({ type: 'replace', list: empty() }, 'List emptied')] : null,
     store.examples.apps.length ? ['star', 'Bring back examples', () => attempt({ type: 'replace', list: store.examples }, 'Examples are back')] : null,
+    store.server && ['close', 'Stop editing on this device', stopEditing],
     ['code', 'Get the code', 'https://github.com/KostaGorod/finderscope']
   ]
 })
@@ -375,7 +376,7 @@ function openForm(title, fields, action, submit) {
       wrong = submit()
       if (wrong instanceof Promise) wrong = await wrong
     } catch (error) {
-      wrong = error.status ? error.message : 'Can’t reach the server. Check your connection.'
+      wrong = serverSaid(error)
     }
     if (wrong) return void (problem.textContent = wrong)
     form.close()
@@ -471,125 +472,61 @@ function removeFolder(folder) {
     'Remove', () => finish(all.checked ? { type: 'folder.clear', id: folder.id } : { type: 'folder.remove', id: folder.id, to: where.value || undefined }))
 }
 
-// ── Sync, sharing and agents ──
+// ── Sync ──
 
 function drawStatus() {
   const waiting = store.waiting
   const text = !store.saving ? 'This browser isn’t saving changes. Export your list before you close the page.'
     : store.problem ? store.problem
-    : store.server && store.role && store.status === 'offline' ? (waiting ? (waiting === 1 ? '1 change' : waiting + ' changes') + ' saved here. Will sync when you’re back online.' : 'Offline. Showing the last saved list.') : ''
+    : store.server && store.visible && store.status === 'offline' ? (waiting ? (waiting === 1 ? '1 change' : waiting + ' changes') + ' saved here. Will sync when you’re back online.' : 'Offline. Showing the last saved list.') : ''
   const line = $('#status')
   if (line.textContent !== text) line.textContent = text
   line.hidden = !text
 }
 
-const device = () => {
-  const has = (pairs, other) => pairs.find(([pattern]) => pattern.test(navigator.userAgent))?.[1] ?? other
-  return has([[/Edg\//, 'Edge'], [/Firefox\//, 'Firefox'], [/Chrome\/|CriOS/, 'Chrome'], [/Safari\//, 'Safari']], 'Browser') + ' on ' +
-    has([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Mac OS/, 'Mac'], [/Windows/, 'Windows'], [/Linux/, 'Linux']], 'this device')
-}
 const ago = time => {
-  if (!time) return 'never used'
   const format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
   const minutes = Math.round((time - Date.now()) / 60000)
   return minutes > -1 ? 'just now' : minutes > -60 ? format.format(minutes, 'minute') : minutes > -1440 ? format.format(Math.round(minutes / 60), 'hour') : format.format(Math.round(minutes / 1440), 'day')
 }
 
-function signIn() {
+const serverSaid = error => error.status ? error.message : 'Can’t reach the server. Check your connection.'
+const tryServer = (run, message) => run().then(() => say(message), error => say(serverSaid(error)))
+
+function unlock() {
   const password = h('input', { type: 'password', autocomplete: 'current-password' })
-  const name = textField(device(), { maxLength: 60 })
-  openForm('Sign in', [labelled('Owner’s password', password), labelled('Name for this device', name)], 'Sign in', async () => {
+  openForm('Edit this page', [labelled('Password', password)], 'Unlock', async () => {
     if (!password.value) return password.focus(), 'Enter the password'
-    await store.signIn(password.value, name.value.trim() || device())
+    await store.unlock(password.value)
   })
 }
 
-// A window with a list in it. `fill` returns what to show and runs again after each change.
-async function openPanel(title, fill) {
-  const body = h('div.panel')
+function stopEditing() {
+  if (store.waiting && !confirm('Some changes haven’t synced yet and will be lost. Stop anyway?')) return
+  tryServer(() => store.lock(), 'This device can only look now')
+}
+
+const entry = (title, detail, action) => h('div.entry', null, h('div', null, h('strong', null, title), h('small', null, detail)), action)
+
+async function showHistory() {
+  const body = h('div')
   const problem = h('p.problem', { role: 'alert' })
   const draw = async () => {
     try {
-      const content = await fill(draw)
-      problem.textContent = ''
-      body.replaceChildren(...content.filter(Boolean))
+      const { history } = await store.request('GET', 'api/history')
+      body.replaceChildren(...history.length ? history.map(({ what, who, at, undo }) => entry(what, who + ', ' + ago(at), undo && textButton('Undo', async () => {
+        problem.textContent = commit(undo) ?? ''
+        await store.sync()
+        await draw()
+      }, 'Undo: ' + what))) : [h('p', null, 'Nothing has changed yet.')])
     } catch (error) {
-      problem.textContent = error.status ? error.message : 'Can’t reach the server. Check your connection.'
+      problem.textContent = serverSaid(error)
     }
   }
   form.setAttribute('aria-labelledby', 'form-title')
-  form.replaceChildren(h('div.sheet', null, h('div.bar', null, h('h2', { id: 'form-title' }, title), iconButton('close', 'Close', () => form.close())), body, problem))
+  form.replaceChildren(h('div.sheet', null, h('div.bar', null, h('h2', { id: 'form-title' }, 'Recent changes'), iconButton('close', 'Close', () => form.close())), body, problem))
   form.showModal()
   await draw()
-}
-const entry = (title, detail, action) => h('div.entry', null, h('div', null, h('strong', null, title), h('small', null, detail)), action)
-
-const showHistory = () => openPanel('Recent changes', async draw => {
-  const { history } = await store.request('GET', 'api/history')
-  return history.length ? history.map(({ what, who, at, undo }) => entry(what, who + ', ' + ago(at), undo && textButton('Undo', async () => {
-    const wrong = commit(undo)
-    if (wrong) say(wrong)
-    await store.sync()
-    await draw()
-  }, 'Undo: ' + what))) : [h('p', null, 'Nothing has changed yet.')]
-})
-
-const showSharing = () => openPanel('Sharing and devices', async draw => {
-  const { keys } = await store.request('GET', 'api/keys')
-  const open = h('input', { type: 'checkbox', checked: store.open })
-  open.onchange = async () => {
-    try {
-      await store.request('POST', 'api/sharing', { public: open.checked })
-      await store.sync()
-    } catch (error) {
-      open.checked = !open.checked
-      say(error.message)
-    }
-  }
-  const rows = kind => keys.filter(key => key.kind === kind).map(key => entry(key.name + (key.here ? ' (this one)' : ''), (key.used ? 'Last used ' : '') + ago(key.used),
-    !key.here && textButton('Remove', async () => {
-      await store.request('DELETE', 'api/keys/' + key.id).catch(error => say(error.message))
-      await draw()
-    }, 'Remove ' + key.name)))
-  const agents = rows('agent')
-  const devices = rows('device')
-  const name = textField('', { maxLength: 60, placeholder: 'Agent name', 'aria-label': 'Agent name' })
-  return [
-    h('label.check', null, open, h('span', null, 'Anyone with the link can look at this page')),
-    h('small', null, 'Only you and your agents can change it.'),
-    h('h3', null, 'Agents'), ...agents,
-    h('form.inline', { onsubmit: async event => {
-      event.preventDefault()
-      try {
-        showKey(await store.request('POST', 'api/keys', { name: name.value }))
-      } catch (error) {
-        say(error.message)
-      }
-    } }, name, h('button.quiet', { type: 'submit' }, 'Add agent')),
-    devices.length && h('h3', null, 'Your devices'), ...devices,
-    devices.length && button('.quiet.leave', null, 'Sign out here', async () => {
-      if (store.waiting && !confirm('Some changes haven’t synced yet and will be lost. Sign out anyway?')) return
-      try {
-        await store.signOut()
-        form.close()
-      } catch (error) {
-        say(error.message)
-      }
-    })
-  ]
-})
-
-function showKey({ key, name }) {
-  const text = 'FINDERSCOPE_URL=' + location.origin + '\nFINDERSCOPE_KEY=' + key
-  openKey(name, text)
-}
-function openKey(name, text) {
-  form.replaceChildren(h('div.sheet', null, h('h2', { id: 'form-title' }, 'Key for ' + name),
-    h('p', null, 'Give these two lines to your agent. The key is shown only once.'), h('pre', { tabIndex: 0 }, text),
-    h('div.choices', null, button('.quiet', null, 'Done', () => {
-      form.close()
-      showSharing()
-    }), button('.solid', 'copy', 'Copy', () => navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Could not copy it'))))))
 }
 
 // ── Files ──

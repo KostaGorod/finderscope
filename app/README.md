@@ -6,50 +6,51 @@ A start page for the apps you use. Add them, pick icons, arrange folders and fav
 
 Open [the hosted page](https://kostagorod.github.io/finderscope/). Your list is saved in that browser and sent nowhere. The ⋯ menu exports and imports it as a file.
 
-## Sync your devices
+## Put it online
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/KostaGorod/finderscope/tree/main/app)
 
-The button copies this folder to your GitHub account and sets up the page and its database in your Cloudflare account. It asks for one thing, `OWNER_PASSWORD`. Use at least 12 characters, and keep it in your password manager.
+The button copies this folder to your GitHub account and sets up the page and its database in your Cloudflare account. It asks for one thing, a `PASSWORD` of at least 12 characters.
 
-Open the page, choose **Sign in** and enter that password. Do the same on your other devices. To bring a list you already have, export it from the old page and import it here.
+**Anyone with the link can look at the page. Changing it takes the password.** Tap the pencil and enter it once on each device you edit from. To make the page private, choose **Hide from visitors** in the ⋯ menu. Then looking takes the password too.
 
 To deploy from a terminal instead:
 
 ```sh
 cd app
 npx wrangler deploy
-npx wrangler secret put OWNER_PASSWORD
+npx wrangler secret put PASSWORD
 ```
 
-Until the password is set, the page shows nothing and accepts no changes.
+To use Cloudflare Access instead, put the Worker behind an Access application and set `OWNER_EMAIL` to your address.
 
-## Who can see it
+## Let agents and scripts update it
 
-The page is private at first, so visitors only see a sign-in button. Under **⋯ → Sharing and devices**, you can let anyone with the link look. They can search and open apps, but only you and your agents can change anything. **Preview as a visitor** shows what they see.
+Put the address and password in `~/.config/finderscope.env`, readable only by you (`chmod 600`).
 
-The same window lists every signed-in device and agent. Removing one signs it out the next time it syncs.
+```sh
+FINDERSCOPE_URL=https://your-page.example.com
+FINDERSCOPE_PASSWORD=...
+FINDERSCOPE_NAME=Claude
+```
 
-To use Cloudflare Access instead of the password, put the Worker behind an Access application and set `OWNER_EMAIL` to your address.
-
-## Agents
-
-Add an agent under **⋯ → Sharing and devices**. You get two lines with its address and key. With those set, [agent.mjs](agent.mjs) reads and changes the list. It needs Node 22.9 or later.
+Every agent and script on that machine can then use [agent.mjs](agent.mjs). It needs Node 22.9 or later.
 
 ```sh
 node agent.mjs list
 node agent.mjs add grafana.example.com --name Grafana --folder Work/Monitoring --icon graph --star
-node agent.mjs rename Work/Monitoring Dashboards
+node agent.mjs remove Grafana
 node agent.mjs undo 12
 ```
 
-`node agent.mjs help` shows every command. Agents can't add keys or change who sees the page. What they did is under **⋯ → Recent changes**, each with an Undo button.
+`add` is safe to repeat. If the address is already listed, it updates that app or does nothing, so a script can run it every day. `node agent.mjs help` shows every command.
 
-Without Node, send the same changes over HTTP. [list.js](public/list.js) describes the format.
+**⋯ → Recent changes** shows who changed what, with an Undo button for each. `FINDERSCOPE_NAME` is the name that appears there.
+
+Without Node, send changes over HTTP. [list.js](public/list.js) describes the format.
 
 ```sh
-curl "$FINDERSCOPE_URL/api/list" -H "Authorization: Bearer $FINDERSCOPE_KEY"
-curl "$FINDERSCOPE_URL/api/changes" -H "Authorization: Bearer $FINDERSCOPE_KEY" -H 'Content-Type: application/json' \
+curl "$FINDERSCOPE_URL/api/changes" -H "Authorization: Bearer $FINDERSCOPE_PASSWORD" -H 'Content-Type: application/json' \
   -d '{"changes":[{"id":"any-unique-text","op":{"type":"app.add","app":{"id":"grafana","name":"Grafana","url":"https://grafana.example.com/"}}}]}'
 ```
 

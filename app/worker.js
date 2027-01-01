@@ -1,11 +1,11 @@
-// Keeps one list in D1 and lets devices and agents sync with it. The page itself is the plain files in public/.
+// Keeps one list in D1. Anyone can look at it unless it's hidden. Changing it takes the password.
+// The page itself is the plain files in public/.
 import { apply, describe, empty, undo } from './public/list.js'
 
 const tables = [
-  'CREATE TABLE IF NOT EXISTS list (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, content TEXT NOT NULL, seen TEXT NOT NULL, public INTEGER NOT NULL)',
-  'CREATE TABLE IF NOT EXISTS keys (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created INTEGER NOT NULL, used INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS list (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, content TEXT NOT NULL, seen TEXT NOT NULL, hidden INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL, undo TEXT)',
-  'CREATE TABLE IF NOT EXISTS attempts (at INTEGER NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS attempts (at INTEGER NOT NULL, ip TEXT NOT NULL)'
 ]
 const cookie = '__Host-finderscope'
 const minute = 60000
@@ -22,7 +22,6 @@ const refuse = (status, message) => { throw new Refused(status, message) }
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } })
 const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('')
 const hash = async text => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-const secret = () => hex(crypto.getRandomValues(new Uint8Array(32)))
 
 async function prepare(db) {
   if (ready.has(db)) return
@@ -42,25 +41,35 @@ async function body(request) {
   }
 }
 
-const label = value => typeof value === 'string' && value.trim() ? value.trim().slice(0, 60) : refuse(400, 'Enter a name')
+const pass = password => hash('finderscope ' + password)
 
-// Who is asking: the owner on a signed-in device, an agent with a key, or a visitor.
-async function identify(request, env, ctx, db) {
-  if (env.OWNER_EMAIL && ctx.access) {
-    const identity = await ctx.access.getIdentity()
-    if (identity?.email?.toLowerCase() === env.OWNER_EMAIL.toLowerCase()) return { role: 'owner', name: 'You' }
-  }
-  const bearer = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1]
-  const session = request.headers.get('Cookie')?.match(new RegExp('(?:^|; )' + cookie + '=([a-f0-9]{64})(?:;|$)'))?.[1]
-  const token = bearer ?? session
-  const row = token && await db.prepare('SELECT id, kind, name, used FROM keys WHERE hash = ? AND kind = ?').bind(await hash(token), bearer ? 'agent' : 'device').first()
-  if (bearer && !row) refuse(401, 'That key does not work. It may have been removed')
-  if (!row) return { role: 'visitor' }
-  if (Date.now() - row.used > 60 * minute) await db.prepare('UPDATE keys SET used = ? WHERE id = ?').bind(Date.now(), row.id).run()
-  return { role: row.kind === 'agent' ? 'agent' : 'owner', name: row.name, id: row.id }
+// Wrong guesses are limited per address, so nobody can lock out the owner.
+async function checkPassword(password, request, env, db) {
+  const ip = request.headers.get('CF-Connecting-IP') ?? ''
+  const now = Date.now()
+  const { n } = await db.prepare('SELECT COUNT(*) AS n FROM attempts WHERE ip = ? AND at > ?').bind(ip, now - minute).first()
+  if (n >= 10) refuse(429, 'Too many wrong passwords. Wait a minute')
+  if (env.PASSWORD && await pass(password) === await pass(env.PASSWORD)) return
+  await db.batch([db.prepare('DELETE FROM attempts WHERE at < ?').bind(now - minute), db.prepare('INSERT INTO attempts VALUES (?, ?)').bind(now, ip)])
+  refuse(403, 'That password is not right')
 }
 
-const current = db => db.prepare('SELECT revision, content, seen, public FROM list WHERE id = 1').first()
+// Returns a name for the history when this person may change the list, or null when they may only look.
+async function editor(request, env, ctx, db) {
+  if (env.OWNER_EMAIL && ctx.access) {
+    const identity = await ctx.access.getIdentity()
+    if (identity?.email?.toLowerCase() === env.OWNER_EMAIL.toLowerCase()) return 'You'
+  }
+  const given = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]
+  if (given) {
+    await checkPassword(given, request, env, db)
+    return request.headers.get('X-Name')?.trim().slice(0, 60) || 'Agent'
+  }
+  const saved = request.headers.get('Cookie')?.match(new RegExp('(?:^|; )' + cookie + '=([a-f0-9]{64})(?:;|$)'))?.[1]
+  return saved && env.PASSWORD && await hash(saved) === await hash(await pass(env.PASSWORD)) ? 'You' : null
+}
+
+const current = db => db.prepare('SELECT revision, content, seen, hidden FROM list WHERE id = 1').first()
 
 async function change(db, who, changes) {
   if (!Array.isArray(changes) || !changes.length || changes.length > 500 || changes.some(c => typeof c?.id !== 'string' || !c.id || c.id.length > 64 || !c.op))
@@ -89,75 +98,46 @@ async function change(db, who, changes) {
     const saved = await db.prepare('UPDATE list SET revision = ?, content = ?, seen = ? WHERE id = 1 AND revision = ?')
       .bind(revision, JSON.stringify(list), JSON.stringify(seen.slice(-500)), row.revision).run()
     if (!saved.meta.changes) continue
-    const written = await db.batch([...log.map(([what, back]) => db.prepare('INSERT INTO history (at, who, what, undo) VALUES (?, ?, ?, ?)').bind(Date.now(), who.name, what, back)),
+    const written = await db.batch([...log.map(([what, back]) => db.prepare('INSERT INTO history (at, who, what, undo) VALUES (?, ?, ?, ?)').bind(Date.now(), who, what, back)),
       db.prepare('DELETE FROM history WHERE id <= (SELECT MAX(id) FROM history) - 200')])
     return { revision, list, refused, made: log.map(([what], i) => ({ id: written[i].meta.last_row_id, what })) }
   }
   refuse(503, 'The list is busy. Try again')
 }
 
-async function signIn(request, env, db) {
-  const { password, name } = await body(request)
-  if (typeof password !== 'string') refuse(400, 'Enter the password')
-  const now = Date.now()
-  await db.prepare('DELETE FROM attempts WHERE at < ?').bind(now - minute).run()
-  if ((await db.prepare('SELECT COUNT(*) AS n FROM attempts').first()).n >= 10) refuse(429, 'Too many attempts. Wait a minute')
-  await db.prepare('INSERT INTO attempts VALUES (?)').bind(now).run()
-  if (await hash(password) !== await hash(env.OWNER_PASSWORD)) refuse(403, 'That password is not right')
-  const token = secret()
-  await db.batch([db.prepare('DELETE FROM attempts'), db.prepare("INSERT INTO keys VALUES (?, 'device', ?, ?, ?, ?)")
-    .bind(secret().slice(0, 16), label(name), await hash(token), now, now)])
-  return json({}, 200, { 'Set-Cookie': `${cookie}=${token}; Path=/; Max-Age=34560000; HttpOnly; Secure; SameSite=Strict` })
-}
-
 async function api(request, env, ctx, url) {
   const db = env.DB
   const route = request.method + ' ' + url.pathname
-  const byAccess = Boolean(env.OWNER_EMAIL && ctx.access)
-  if (!byAccess && !(env.OWNER_PASSWORD?.length >= shortest)) refuse(503, `Set the OWNER_PASSWORD secret to at least ${shortest} characters`)
+  if (!(env.OWNER_EMAIL && ctx.access) && !(env.PASSWORD?.length >= shortest)) refuse(503, `Set the PASSWORD secret to at least ${shortest} characters`)
   await prepare(db)
-  const who = await identify(request, env, ctx, db)
+  const who = await editor(request, env, ctx, db)
   // Browsers say where a request came from. Another site must not act with the owner's cookie.
   if (request.method !== 'GET' && !request.headers.has('Authorization') && request.headers.get('Origin') !== url.origin) refuse(403, 'Wrong origin')
-  if (route === 'POST /api/sign-in') {
-    if (byAccess) refuse(400, 'Sign in with Cloudflare Access')
-    return signIn(request, env, db)
+  if (route === 'POST /api/unlock') {
+    const { password } = await body(request)
+    if (typeof password !== 'string') refuse(400, 'Enter the password')
+    await checkPassword(password, request, env, db)
+    return json({}, 200, { 'Set-Cookie': `${cookie}=${await pass(password)}; Path=/; Max-Age=34560000; HttpOnly; Secure; SameSite=Strict` })
   }
+  if (route === 'POST /api/lock') return json({}, 200, { 'Set-Cookie': `${cookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` })
   if (route === 'GET /api/list') {
     const row = await current(db)
-    if (who.role === 'visitor' && !row.public) refuse(401, 'Sign in to see this page')
+    if (!who && row.hidden) refuse(401, 'This page is hidden')
     const same = url.searchParams.get('since') === String(row.revision)
-    return json({ revision: row.revision, role: who.role, public: Boolean(row.public), ...(same ? {} : { list: JSON.parse(row.content) }) })
+    return json({ revision: row.revision, edit: Boolean(who), hidden: Boolean(row.hidden), ...(same ? {} : { list: JSON.parse(row.content) }) })
   }
-  if (who.role === 'visitor') refuse(401, 'Sign in first')
+  if (!who) refuse(401, 'Enter the password to change this page')
   if (route === 'POST /api/changes') {
-    const row = await change(db, who, (await body(request)).changes)
-    return json({ ...row, role: who.role, public: Boolean((await current(db)).public) })
+    const answer = await change(db, who, (await body(request)).changes)
+    return json({ ...answer, edit: true, hidden: Boolean((await current(db)).hidden) })
   }
   if (route === 'GET /api/history')
     return json({ history: (await db.prepare('SELECT id, at, who, what, undo FROM history ORDER BY id DESC LIMIT 50').all()).results.map(row => ({ ...row, undo: row.undo && JSON.parse(row.undo) })) })
-  if (who.role !== 'owner') refuse(403, 'Only the owner can do that')
-  if (route === 'GET /api/keys')
-    return json({ keys: (await db.prepare('SELECT id, kind, name, created, used FROM keys ORDER BY used DESC').all()).results.map(key => ({ ...key, here: key.id === who.id })) })
-  if (route === 'POST /api/keys') {
-    const name = label((await body(request)).name)
-    const key = 'fs_' + secret()
-    await db.prepare("INSERT INTO keys VALUES (?, 'agent', ?, ?, ?, 0)").bind(secret().slice(0, 16), name, await hash(key), Date.now()).run()
-    return json({ key, name }, 201)
-  }
-  if (request.method === 'DELETE' && /^\/api\/keys\/[a-f0-9]{16}$/.test(url.pathname)) {
-    await db.prepare('DELETE FROM keys WHERE id = ?').bind(url.pathname.slice(-16)).run()
-    return json({})
-  }
-  if (route === 'POST /api/sign-out') {
-    if (who.id) await db.prepare('DELETE FROM keys WHERE id = ?').bind(who.id).run()
-    return json({}, 200, { 'Set-Cookie': `${cookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` })
-  }
-  if (route === 'POST /api/sharing') {
-    const open = (await body(request)).public
-    if (typeof open !== 'boolean') refuse(400, 'Say true or false')
-    await db.prepare('UPDATE list SET public = ? WHERE id = 1').bind(Number(open)).run()
-    return json({ public: open })
+  if (route === 'POST /api/hidden') {
+    const { hidden } = await body(request)
+    if (typeof hidden !== 'boolean') refuse(400, 'Say true or false')
+    await db.prepare('UPDATE list SET hidden = ? WHERE id = 1').bind(Number(hidden)).run()
+    return json({ hidden })
   }
   refuse(404, 'There is nothing here')
 }
