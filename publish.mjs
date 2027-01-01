@@ -48,13 +48,13 @@ export function build(config, catalog) {
   const script = 'const apps = ' + data + '\n' +
     'const folderIcons = ' + JSON.stringify(config.folders ?? {}).replaceAll('<', '\\u003c') + '\n' + 'const catalogVersion = ' + JSON.stringify(version) + '\n' +
     read('favorites.js') + '\n' + read('directory.js')
-  const style = read('directory.css')
+  const style = read('directory.css').replace('HEADING_FONT', () => read('heading-font.txt').replace(/\s/g, ''))
   const page = read('directory.html').replace('/* style */', () => style).replace('/* script */', () => script)
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'private, no-store',
     'Content-Security-Policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; " +
-      "connect-src 'self'; img-src data:; script-src 'sha256-" + hash(script, 'base64') + "'; style-src 'sha256-" + hash(style, 'base64') + "'",
+      "connect-src 'self'; img-src data:; font-src data:; script-src 'sha256-" + hash(script, 'base64') + "'; style-src 'sha256-" + hash(style, 'base64') + "'",
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'X-Robots-Tag': 'noindex, nofollow'

@@ -77,4 +77,4 @@ Stars live in D1 and sync between your devices. An open page picks up changes wi
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The heading font, Space Grotesk, uses the [SIL Open Font License](heading-font-license.txt).

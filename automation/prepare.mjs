@@ -118,7 +118,7 @@ async function main() {
   const sources = JSON.parse(run('node', 'discover.mjs', '--local'))
   const input = { run: randomUUID(), sources, time: Date.now(), apply: mode !== '--check' }
   const files = ['daily.mjs', 'deploy.mjs', 'validate.mjs', 'publish.mjs', 'favorites.mjs', 'inventory.mjs',
-    'directory.html', 'directory.js', 'directory.css', 'favorites.js']
+    'directory.html', 'directory.js', 'directory.css', 'heading-font.txt', 'favorites.js']
   const data = Object.fromEntries(files.map(f => [f, readFileSync(f, 'utf8')]))
   for (const [name, value] of Object.entries({ config, catalog, inventory })) data[name + '.json'] = JSON.stringify(value)
   data['input.json'] = JSON.stringify(input)
