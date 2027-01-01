@@ -4,7 +4,7 @@ import { render } from '../publish.mjs'
 import { validate } from '../validate.mjs'
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
-const folders = { Astronomy: 'scope', Design: 'draw', 'Dev tools': 'code', Status: 'pulse', Everyday: 'globe' }
+const folders = { Astronomy: 'scope', Design: 'draw', 'Dev tools': 'code', Status: 'pulse', Everyday: 'globe', "Kosta's apps": 'card' }
 const config = { directory: { host: 'demo.invalid' }, folders, tags: Object.keys(folders) }
 const catalog = JSON.parse(read('catalog.json'))
 const errors = validate(config, catalog)
