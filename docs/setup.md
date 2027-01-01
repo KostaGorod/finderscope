@@ -16,7 +16,7 @@ The script reads the CLI's own profile file, so check that format before upgradi
 ## Daily job
 
 1. On the VM, clone the repository over HTTPS and keep that checkout on a clean `main`. Log in to `gh`, `kubectl`, `gcloud` and Tailscale.
-2. Set `WorkingDirectory` in the installed `launcher-sync.service` to the checkout. Create `~/.config/launcher-sync/settings.json` with `repo`, `sops`, `kubectl`, `kubeconfig`, `server` and `gcloud`. `sops` and `kubectl` are full paths, `server` is the cluster address, and `gcloud` is a read-only configuration name.
+2. Set `WorkingDirectory` in the installed `launcher-sync.service` to the checkout. Copy [settings.example.json](../automation/settings.example.json) to `~/.config/launcher-sync/settings.json` and fill it in. `sops` and `kubectl` are full paths, `server` is the cluster address, and `gcloud` is a read-only configuration name.
 3. Create the `access-launcher` namespace with restricted Pod Security and apply [cronjob.yaml](../automation/cronjob.yaml). It starts suspended.
 4. Copy `automation/prepare.mjs` to `~/.config/launcher-sync/`. Next to it, create `revision` containing `LAUNCHER_REVISION=` and the full commit SHA you reviewed.
 5. Copy `launcher-sync.service` and `launcher-sync.timer` from `automation/` to `~/.config/systemd/user/`, then run `systemctl --user daemon-reload` and `loginctl enable-linger` so the timer runs while you are logged out.
