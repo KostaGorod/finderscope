@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { apply, check, empty, pathOf, undo, webAddress } from './app/list.js'
+import { apply, check, describe, empty, pathOf, undo, webAddress } from './app/public/list.js'
 
 const list = check({
   version: 1,
@@ -28,12 +28,14 @@ test('every change can be undone exactly, and never touches the original', () =>
     [{ type: 'star', id: 'c' }, l => l.favorites.join() === 'a,b,c'],
     [{ type: 'unstar', id: 'a' }, l => l.favorites.join() === 'c,b'],
     [{ type: 'replace', list: empty() }, l => !l.apps.length],
-    [{ type: 'batch', ops: [{ type: 'folder.add', folder: { id: 'n', name: 'New' } }, { type: 'app.edit', id: 'd', set: { folder: 'n' } }] }, l => l.apps[3].folder === 'n']
+    [{ type: 'batch', ops: [{ type: 'folder.add', folder: { id: 'n', name: 'New' } }, { type: 'app.edit', id: 'd', set: { folder: 'n' } }] }, l => l.apps[3].folder === 'n'],
+    [{ type: 'batch', ops: [{ type: 'star', id: 'd', before: 'c' }, { type: 'folder.move', id: 'f1' }, { type: 'app.remove', id: 'a' }] }, l => l.favorites.join() === 'd,c,b']
   ]) {
     const name = JSON.stringify(op)
     const next = apply(list, op)
     assert.ok(expected(next), name)
     assert.deepEqual(apply(next, undo(list, op)), list, 'undo ' + name)
+    assert.doesNotMatch(describe(list, op), /something|undefined/, name)
     assert.equal(JSON.stringify(list), before, name)
   }
 })
@@ -70,6 +72,6 @@ test('typed addresses become full ones, and only web addresses pass', () => {
 })
 
 test('the examples are a valid list', () => {
-  const examples = check(JSON.parse(readFileSync(new URL('app/examples.json', import.meta.url))))
+  const examples = check(JSON.parse(readFileSync(new URL('app/public/examples.json', import.meta.url))))
   assert.ok(examples.apps.length > 20 && examples.favorites.length >= 4)
 })

@@ -1,16 +1,32 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { extname } from 'node:path'
+import { promisify } from 'node:util'
 import test from 'node:test'
+import worker from '../app/worker.js'
+import { database } from '../database.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }
-const server = createServer((request, response) => {
+const password = 'correct horse battery'
+// With `synced` on, the real Worker answers, on a database in memory.
+let synced = null
+const server = createServer(async (request, response) => {
+  if (synced && /^\/(api\/|site\.json)/.test(request.url)) {
+    if (synced.down) return request.socket.destroy()
+    const chunks = []
+    for await (const chunk of request) chunks.push(chunk)
+    const answer = await worker.fetch(new Request(url.slice(0, -1) + request.url, {
+      method: request.method, headers: Object.entries(request.headers).map(([k, v]) => [k, String(v)]), body: chunks.length ? Buffer.concat(chunks) : undefined
+    }), synced.env, {})
+    return response.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()))
+  }
   const name = new URL(request.url, 'http://x').pathname.slice(1) || 'index.html'
   try {
-    const body = readFileSync(new URL('../app/' + name, import.meta.url))
+    const body = readFileSync(new URL('../app/public/' + name, import.meta.url))
     response.writeHead(200, { 'content-type': types[extname(name)] }).end(body)
   } catch {
     response.writeHead(404).end()
@@ -19,8 +35,8 @@ const server = createServer((request, response) => {
 let browser
 let url
 test.before(async () => {
-  await new Promise(done => server.listen(0, '127.0.0.1', done))
-  url = 'http://127.0.0.1:' + server.address().port + '/'
+  await new Promise(done => server.listen(0, 'localhost', done))
+  url = 'http://localhost:' + server.address().port + '/'
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 })
 test.after(async () => {
@@ -276,4 +292,91 @@ test('touch: holding opens the menu, scrolling does not, and dragging reorders',
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(opened, [])
   assert.deepEqual(problems, [])
+})
+
+test('devices and an agent share one list, and changes made offline arrive later', async t => {
+  synced = { env: { DB: database(), OWNER_PASSWORD: password }, down: false }
+  t.after(() => { synced = null })
+  const signIn = async one => {
+    await one.click('Sign in')
+    await one.fill('Owner’s password', 'wrong password')
+    await one.click('Sign in', one.page.locator('#form'))
+    await one.page.getByText('not right').waitFor()
+    await one.fill('Owner’s password', password)
+    await one.click('Sign in', one.page.locator('#form'))
+    await one.page.getByRole('button', { name: 'Menu' }).waitFor()
+  }
+  const add = async (one, address) => {
+    await one.page.getByRole('button', { name: 'Add app' }).first().click()
+    await one.fill('Web address', address)
+    await one.click('Add', one.page.locator('#form'))
+  }
+  const sees = (one, text) => one.page.locator('.row strong', { hasText: text }).waitFor()
+  const look = one => one.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+
+  const phone = await start(t)
+  await phone.page.getByText('This page is private').waitFor()
+  await signIn(phone)
+  await add(phone, 'one.example.com')
+  await sees(phone, 'one.example.com')
+  const laptop = await start(t)
+  await signIn(laptop)
+  await sees(laptop, 'one.example.com')
+
+  synced.down = true
+  await add(phone, 'two.example.com')
+  await phone.page.getByText('1 change saved here').waitFor()
+  await phone.page.reload()
+  await sees(phone, 'two.example.com')
+  synced.down = false
+  await add(laptop, 'three.example.com')
+  await look(phone)
+  await sees(phone, 'three.example.com')
+  await phone.page.locator('#status').waitFor({ state: 'hidden' })
+  await look(laptop)
+  await sees(laptop, 'two.example.com')
+
+  await phone.click('Menu')
+  await phone.click('Sharing and devices')
+  await phone.page.getByLabel('Agent name').fill('Helper')
+  await phone.click('Add agent')
+  const env = Object.fromEntries((await phone.page.locator('pre').textContent()).split('\n').map(line => line.split('=')))
+  const agent = async (...args) => (await promisify(execFile)('node', [new URL('../app/agent.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, ...env } })).stdout
+  await agent('add', 'four.example.com', '--name', 'Four', '--folder', 'Work/Tools', '--icon', 'key', '--star')
+  assert.match(await agent('list'), /Work\/Tools[\s\S]*Four/)
+  await assert.rejects(agent('remove', 'Nothing'), /No app named/)
+  await phone.page.keyboard.press('Escape')
+  await look(phone)
+  await phone.page.locator('.grid strong', { hasText: 'Four' }).waitFor()
+
+  const guest = await start(t)
+  await guest.page.getByText('This page is private').waitFor()
+  assert.equal(await guest.page.getByText('Four').count(), 0)
+  await phone.click('Menu')
+  await phone.click('Sharing and devices')
+  await phone.page.getByLabel('Anyone with the link').check()
+  await phone.page.waitForTimeout(200)
+  await look(guest)
+  await guest.page.locator('.grid strong', { hasText: 'Four' }).waitFor()
+  assert.deepEqual(await guest.page.getByRole('button').evaluateAll(all => all.map(b => b.getAttribute('aria-label'))), ['Owner sign-in'])
+  await phone.page.getByLabel('Anyone with the link').uncheck()
+  await phone.page.waitForTimeout(200)
+  await look(guest)
+  await guest.page.getByText('This page is private').waitFor()
+  assert.ok(!(await guest.page.evaluate(() => JSON.stringify(localStorage))).includes('Four'))
+
+  await phone.click('Close')
+  await phone.click('Menu')
+  await phone.click('Recent changes')
+  await phone.page.getByText('Helper, just now').first().waitFor()
+  await phone.page.getByRole('button', { name: /added Four/ }).click()
+  await phone.page.locator('.entry', { hasText: 'removed Four' }).waitFor()
+  await phone.click('Close')
+  await look(laptop)
+  await laptop.page.locator('.grid').waitFor({ state: 'detached' })
+  await phone.click('Menu')
+  await phone.click('Sharing and devices')
+  await phone.click('Sign out here')
+  await phone.page.getByText('This page is private').waitFor()
+  for (const one of [phone, laptop, guest]) assert.deepEqual(one.problems.filter(text => !/Failed to load resource/.test(text)), [])
 })

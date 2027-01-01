@@ -61,6 +61,7 @@ header { flex-wrap: wrap }
 #actions .quiet { margin-inline-end: 10px }
 #notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 4px 4px 4px 16px; min-height: 52px; color: var(--detail); background: var(--surface); border-radius: var(--radius); font-size: .875rem }
 #notice svg { width: 18px; height: 18px }
+#status { margin-top: 10px; color: var(--gold); font-size: .875rem }
 #search { position: sticky; top: max(10px, env(safe-area-inset-top)); z-index: 2; margin-top: 14px; color: var(--muted) }
 #search svg { position: absolute; left: 17px; top: 50%; z-index: 1; width: 20px; height: 20px; translate: 0 -50%; pointer-events: none }
 #search input {
@@ -118,7 +119,7 @@ h2:focus-visible { border-radius: 3px; outline-offset: 3px }
 .add { gap: 10px; margin-top: 4px; padding: 0 14px 0 12px; color: var(--accent); font-weight: 570 }
 .add svg { width: 20px; height: 20px }
 .empty { display: grid; justify-items: center; padding: 24px 0 12px; text-align: center }
-.empty svg:first-child { width: 64px; height: 64px; margin-bottom: 10px; color: var(--gold); stroke-width: 1.1 }
+.empty > svg { width: 64px; height: 64px; margin-bottom: 10px; color: var(--gold); stroke-width: 1.1 }
 .empty p { padding: 4px 0 16px; color: var(--muted); font-size: .9375rem }
 
 /* Menu, forms and messages */
@@ -131,9 +132,9 @@ dialog::backdrop { background: rgb(8 7 11 / 60%) }
 #menu svg { width: 19px; height: 19px; color: var(--accent) }
 #menu :focus-visible { outline-offset: -2px; border-radius: 8px }
 #form { width: min(420px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); overflow: auto }
-form { padding: 20px }
+form, .sheet { padding: 20px }
 form label > span { display: block; margin: 14px 0 5px; color: var(--detail); font-size: .875rem }
-form :is(input[type=text], select) { width: 100%; min-height: 46px; padding: 0 14px; background: var(--page); border: 1px solid var(--field); border-radius: 12px }
+#form :is(input:is([type=text], [type=password]), select) { width: 100%; min-height: 46px; padding: 0 14px; background: var(--page); border: 1px solid var(--field); border-radius: 12px }
 form label + input { margin-top: 8px }
 form select:disabled { opacity: .5 }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px }
@@ -151,6 +152,19 @@ form select:disabled { opacity: .5 }
 .problem { min-height: 1.4em; margin-top: 12px; color: var(--gold); font-size: .875rem }
 .choices { display: flex; justify-content: end; gap: 8px; margin-top: 8px }
 .choices .quiet { background: none }
+.sheet > .bar { margin: -8px -10px 6px 0 }
+.sheet > p { margin: 8px 0 12px; color: var(--detail); font-size: .9375rem }
+.sheet h3 { margin: 22px 0 4px; font: 600 1rem/1.3 var(--heading) }
+.sheet form { padding: 0 }
+.entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--edge) }
+.entry:last-child { border: 0 }
+.entry .text { flex: none; padding: 0 2px }
+.inline { display: flex; gap: 8px; margin-top: 10px }
+.inline input { min-width: 0 }
+.inline button { flex: none }
+.sheet .quiet { background: var(--line) }
+.leave { margin-top: 14px }
+.sheet pre { margin: 0; padding: 14px; overflow-wrap: anywhere; white-space: pre-wrap; background: var(--page); border-radius: 12px; font-size: .8125rem }
 #toast {
   position: fixed; inset: auto 0 max(18px, env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; gap: 4px;
   width: fit-content; max-width: calc(100vw - 24px); min-height: 48px; margin: auto; padding: 0 20px; color: var(--page); background: var(--text);

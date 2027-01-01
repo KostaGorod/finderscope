@@ -9,7 +9,7 @@ The app list is `private/catalog.sops`, encrypted. To change it on a machine wit
 
 GitHub can't read the encrypted files, so `save` is the real check on the list.
 
-This repository may be public. Never put real app names, hostnames, emails or IDs in code, docs, commit messages, branch names, PRs or issues. The only exception is `app/examples.json`, and only for public apps the owner picked. Describe a list change as "Update the app list". Never commit the readable copies or the key.
+This repository may be public. Never put real app names, hostnames, emails or IDs in code, docs, commit messages, branch names, PRs or issues. The only exception is `app/public/examples.json`, and only for public apps the owner picked. Describe a list change as "Update the app list". Never commit the readable copies or the key.
 
 List pages people open. Leave out APIs, webhooks, and links that contain a login, token or payment session. Keep an app's existing `id`, because its star is saved under it. If you change the URL of an app without one, add `"id"` with the old URL.
 

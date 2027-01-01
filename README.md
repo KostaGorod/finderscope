@@ -13,7 +13,7 @@ The screenshots show made-up data.
 
 ## Two versions, for now
 
-[app/](app/) is the new version: plain files with no build step and no server. [app/list.js](app/list.js) holds the list format and every way to change it. Syncing between devices comes next.
+[app/](app/) is the new version, described in [its own README](app/README.md). You can use it on one device with no server, or deploy it to your Cloudflare account to sync your devices and agents.
 
 The rest of this page describes the version I still use, which publishes an encrypted list to a Cloudflare Worker. The new one will replace it.
 
