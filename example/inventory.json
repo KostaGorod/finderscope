@@ -1,0 +1,16 @@
+{
+  "talos": [],
+  "argocd": [],
+  "tailscale": [],
+  "compute": [],
+  "sql": [],
+  "pages": [],
+  "workers": [],
+  "domains": [],
+  "d1": [],
+  "r2": [],
+  "access": [],
+  "tunnels": [],
+  "dns": [],
+  "routes": []
+}

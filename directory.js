@@ -1,7 +1,8 @@
-const sections = ['Documents', 'Monitoring', 'Servers', 'Dev tools', 'Cloud']
 const symbols = {
   next: 'M9 6l6 6-6 6',
   file: 'M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6M9 16h4',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
+  card: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM2 9h20M6 15h4',
   archive: 'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
   diagram: 'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4M5 16v-4h14v4',
   graph: 'M3 3v17h18M7 14l4-5 4 3 6-7',
@@ -20,13 +21,14 @@ const symbols = {
   out: 'M6 18 18 6M7 6h11v11',
   star: 'M12 2l3.1 6.5 7.1 1-5.1 5 1.2 7L12 18l-6.3 3.5 1.2-7-5.1-5 7.1-1Z',
   folder: 'M2 7V6a2 2 0 0 1 2-2h5l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z',
-  Documents: 'M11 3H5v18h14v-8 M9 15l1-4 9-9 3 3-9 9Z M16 5l3 3',
-  Monitoring: 'M2 12h5l3-9 4 18 3-9h5',
-  Servers: 'M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1',
-  'Dev tools': 'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
-  Cloud: 'M6 19a5 5 0 0 1-1-9.9A7 7 0 0 1 18.6 10 4.5 4.5 0 0 1 18 19Z'
+  edit: 'M11 3H5v18h14v-8 M9 15l1-4 9-9 3 3-9 9Z M16 5l3 3',
+  pulse: 'M2 12h5l3-9 4 18 3-9h5',
+  server: 'M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1',
+  code: 'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
+  cloud: 'M6 19a5 5 0 0 1-1-9.9A7 7 0 0 1 18.6 10 4.5 4.5 0 0 1 18 19Z'
 }
-function serviceIcon({ title, path }) {
+function serviceIcon({ title, path, icon }) {
+  if (icon) return icon
   if (/signoz|grafana/i.test(title)) return 'graph'
   if (/pdf/i.test(title)) return 'file'
   if (/paperless/i.test(title)) return 'archive'
@@ -40,7 +42,7 @@ function serviceIcon({ title, path }) {
   if (/speedtest|uptime/i.test(title)) return 'clock'
   if (/terminal|ssh/i.test(title)) return 'terminal'
   if (/git|code/i.test(title)) return 'branch'
-  return path[0]
+  return folderIcons[path[0]]
 }
 
 const feedback = document.querySelector('#feedback')
@@ -68,7 +70,7 @@ function icon(name, className = '') {
     fill: 'none',
     stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
   })) svg.setAttribute(k, v)
-  path.setAttribute('d', symbols[name] || symbols.Cloud)
+  path.setAttribute('d', symbols[name] || symbols.cloud)
   svg.append(path)
   return svg
 }
@@ -95,7 +97,8 @@ function item(app, tile = false, fullPath = false) {
   a.target = '_blank'
   a.rel = 'noopener noreferrer'
   const external = el('span', 'Opens in a new tab', 'sr-only')
-  const detail = fullPath ? path.join(' › ') : tile ? path.at(-1) : info
+  const short = path.at(-1) === 'Simulators' ? path.at(-2) : path.at(-1)
+  const detail = fullPath ? path.join(' › ') : tile ? short : info
   const description = [detail, tail && 'Tailscale'].filter(Boolean).join(' · ')
   const text = el('span')
   const glyph = icon(serviceIcon(app), 'icon')
@@ -224,7 +227,7 @@ function render() {
   if (groups.size) {
     if (!path.length) heading('Folders', count(apps.length))
     const folders = el('div', '', 'folders')
-    const order = [...sections, 'Production', 'Staging', 'Development', 'Design', 'Repositories']
+    const order = [...Object.keys(folderIcons), 'Production', 'Staging', 'Development', 'Design', 'Repositories']
     const rank = name => order.includes(name) ? order.indexOf(name) : Infinity
     for (const [name, children] of [...groups].sort(([a], [b]) => rank(a) - rank(b))) {
       const button = el('button')

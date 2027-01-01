@@ -6,14 +6,14 @@ const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const hash = (data, format) => createHash('sha256').update(data).digest(format)
 
 export function entries(catalog) {
-  return catalog.apps.map(({ url, name, label, id = url, tags, folder, favorite }) => {
+  return catalog.apps.map(({ url, name, label, id = url, tags, folder, favorite, icon }) => {
     const u = new URL(url)
     if (u.protocol !== 'https:' || u.username || u.password) throw Error('Check the URL for ' + name)
     const path = (folder || tags[0]).split('/')
     if (path.some(p => !p.trim())) throw Error('Empty folder for ' + name)
     const [title, ...info] = name.split(' · ')
     return { id, url, path, title: label || title, info: label ? '' : info.join(' · '),
-      search: [name, ...tags, u.hostname].join(' '), tail: tags.includes('Tailscale'), favorite }
+      search: [name, ...tags, u.hostname].join(' '), tail: tags.includes('Tailscale'), favorite, icon }
   })
 }
 
@@ -45,7 +45,8 @@ export function build(config, catalog) {
   const defaults = apps.filter(a => a.favorite).sort((a, b) => a.favorite - b.favorite).map(a => a.id)
   const version = hash(JSON.stringify([ids, defaults]), 'hex').slice(0, 24)
   const data = JSON.stringify(apps).replaceAll('<', '\\u003c')
-  const script = 'const apps = ' + data + '\n' + 'const catalogVersion = ' + JSON.stringify(version) + '\n' +
+  const script = 'const apps = ' + data + '\n' +
+    'const folderIcons = ' + JSON.stringify(config.folders ?? {}).replaceAll('<', '\\u003c') + '\n' + 'const catalogVersion = ' + JSON.stringify(version) + '\n' +
     read('favorites.js') + '\n' + read('directory.js')
   const style = read('directory.css')
   const page = read('directory.html').replace('/* style */', () => style).replace('/* script */', () => script)

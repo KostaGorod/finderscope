@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { client, deploy } from './deploy.mjs'
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)))
-const config = read('config.json')
-const catalog = read('catalog.json')
+const config = read('example/config.json')
+const catalog = read('example/catalog.json')
 
 test('the only write the transport allows is uploading the directory Worker', async () => {
   const sent = []

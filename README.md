@@ -7,45 +7,62 @@ A private start page for the apps you run. Search it, browse folders, and star t
   <img width="31%" src="docs/screenshots/edit.png" alt="Editing favorites by tapping stars">
 </p>
 
-The apps in the screenshots and in this repo are examples.
+The screenshots show made-up data.
 
-## Keep your copy private
+## Where the private data is
 
-Your `catalog.json` and `config.json` will list your services and account IDs. Copy this code into a private repository before you fill them in. A GitHub fork of a public repository is public too.
+The code is public. The real app list, settings and inventory are in `private/`, encrypted with [SOPS](https://getsops.io) and [age](https://age-encryption.org). Only someone with the age key can read them. File sizes, edit dates and the public key are visible.
 
-## Set it up
+Every version ever pushed stays in the Git history, so a leaked key opens all of them. Changing the key later protects only new versions. Passwords and API tokens don't belong in these files.
 
-You need Node 24, a domain on Cloudflare, and Cloudflare Access with Google as a login method.
+## Use it yourself
+
+You need Node 24, `sops`, `age`, a domain on Cloudflare, and Cloudflare Access with Google as a login method.
 
 1. In Access, create a reusable Allow policy. Include only your email address and require the Google login method.
 2. Create a self-hosted Access application for the page's hostname, such as `apps.example.com`. Attach only that policy and allow only Google. Do this before the first upload.
 3. Create an empty Worker. Make that hostname its only custom domain, then turn off `workers.dev` and preview URLs.
 4. Create a D1 database named `launcher-favorites` and run [schema.sql](schema.sql) on it once.
-5. Put your account, email, login method, policy, hostname, Worker, application and database values in `config.json`.
-6. Create a Cloudflare API token for your account that can edit Workers Scripts, and read D1 and Access apps and policies.
+5. Create a key and replace my data with the examples.
 
-Then publish.
+   ```sh
+   mkdir -p -m 700 ~/.config/launcher-sync/open
+   age-keygen -o ~/.config/launcher-sync/age.key
+   rm private/*.sops
+   cp example/*.json ~/.config/launcher-sync/open/
+   ```
 
-```sh
-export CLOUDFLARE_API_TOKEN=...
-node deploy.mjs --dry-run   # checks Cloudflare, changes nothing
-node deploy.mjs
-```
+   Put the public key it prints in `.sops.yaml`, and back up `age.key` somewhere safe.
+6. In `~/.config/launcher-sync/open/`, put your Cloudflare values in `config.json` and your apps in `catalog.json`. Then run `./launcher save`.
+7. Create a Cloudflare API token that can edit Workers Scripts, and read D1 and Access apps and policies. Then publish.
 
-`deploy.mjs` uploads only when the page changed, then reads Cloudflare back to confirm. It refuses to publish if the login rule allows anyone else, or if `workers.dev`, preview URLs or another custom domain is on. Uploading the Worker is the only write it can make.
+   ```sh
+   export CLOUDFLARE_API_TOKEN=...
+   node deploy.mjs --dry-run   # checks Cloudflare, changes nothing
+   node deploy.mjs
+   ```
+
+Publishing uploads only when the page changed, then reads Cloudflare back to confirm. It refuses if the login rule allows anyone else, or if `workers.dev`, preview URLs or another custom domain is on. Uploading the Worker is the only write it can make.
+
+I publish with a daily job on a Kubernetes cluster instead of step 7. [docs/setup.md](docs/setup.md) covers that.
 
 ## Add, change or remove an app
 
-Edit `catalog.json`, run `node validate.mjs`, and publish. To remove an app, delete its entry.
+1. Run `./launcher open`. It puts readable copies in `~/.config/launcher-sync/open/`, outside the repo.
+2. Edit `catalog.json` there. To remove an app, delete its entry.
+3. Run `./launcher save`. It names any mistake, encrypts the files and deletes the readable copies.
+4. Commit `private/` and publish.
+
 
 | Field | Meaning |
 | --- | --- |
 | `name` | Required. Text after ` · ` becomes the description. Must be unique within its folder. |
 | `url` | Required, `https://`. No duplicates, no `#fragment`, and no query parameters except `project` and `tab`. |
-| `tags` | Required. Use tags listed in `config.json`. `Tailscale` shows a reminder that the link needs your tailnet. |
+| `tags` | Required. Use tags listed in `config.json`, which also sets the folder order and icons. `Tailscale` shows a reminder that the link needs your tailnet. |
 | `folder` | `Monitoring/Staging` makes nested folders. Without it, the first tag is the folder. |
 | `label` | Shorter title. It also hides the description. Search still finds `name`. |
 | `favorite` | Starred by default until you save your own stars. Lower numbers come first. |
+| `icon` | An icon name from `symbols` in `directory.js`. Without it, the name or folder picks one. |
 | `id` | What a star is saved under. Defaults to `url`. |
 
 If you change the URL of an app without an `id`, add `"id"` with the old URL or its star is lost.
@@ -56,7 +73,7 @@ Stars live in D1 and sync between your devices. An open page picks up changes wi
 
 ## Tests
 
-`node --test` runs the unit tests. `node checks/mobile.mjs` tests the page in Chromium at phone size and needs Playwright.
+`./launcher check` runs the unit tests on the example data. `node checks/mobile.mjs` tests the page in Chromium at phone size and needs Playwright.
 
 ## License
 
