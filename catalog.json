@@ -1,0 +1,10 @@
+{
+  "apps": [
+    { "name": "Grafana · Metrics", "url": "https://grafana.example.com", "tags": ["Monitoring"], "favorite": 1 },
+    { "name": "Uptime", "url": "https://uptime.example.com", "tags": ["Monitoring"] },
+    { "name": "Paperless · Scanned documents", "url": "https://paperless.example.com", "tags": ["Documents"], "favorite": 2 },
+    { "name": "GitHub", "url": "https://github.com", "tags": ["Dev tools"], "favorite": 3 },
+    { "name": "Argo CD · Deployments", "url": "https://argocd.example.com", "tags": ["Servers", "Tailscale"], "folder": "Servers/Production" },
+    { "name": "Cloudflare dashboard", "url": "https://dash.cloudflare.com", "tags": ["Cloud"] }
+  ]
+}

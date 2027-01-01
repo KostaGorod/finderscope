@@ -1,0 +1,161 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --page: #101319;
+  --surface: #1d222b;
+  --raised: #282e39;
+  --text: #f3f5fa;
+  --muted: #b3bcc9;
+  --detail: #cbd1da;
+  --line: #2a303a;
+  --focus: #bdd6ff;
+  --warning: #ffcf85;
+  --radius: 14px;
+  --compact: 8px;
+  --gap: 12px;
+  --caption: .875rem;
+  --action: .9375rem;
+  --inset: 18px;
+  scrollbar-color: #555f70 var(--page);
+  scroll-padding-block: 8px;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.35 system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+main {
+  container-type: inline-size;
+  width: min(100%, 880px);
+  padding: max(22px, env(safe-area-inset-top)) max(var(--inset), env(safe-area-inset-right))
+    max(32px, env(safe-area-inset-bottom)) max(var(--inset), env(safe-area-inset-left));
+  margin: auto;
+}
+header, #private, .bar, nav, .favorites a > span:first-child, .row, .row a, button, #sync {
+  display: flex; align-items: center;
+}
+header, .bar, .favorites a > span:first-child, #sync { justify-content: space-between }
+header, .bar, nav { flex-wrap: wrap; gap: 0 var(--gap) }
+h1, h2, p { margin: 0 }
+h1 { font-size: 1.75rem; font-weight: 690; letter-spacing: -.035em }
+h2 { font-size: 1.125rem; font-weight: 640; letter-spacing: -.02em }
+#private, small, .bar span, p, nav { color: var(--muted); font-size: var(--caption) }
+#private { gap: 5px; font-weight: 500 }
+svg { display: block; flex: none; width: 22px; height: 22px }
+#private svg, .out { width: 16px; height: 16px }
+button, input, a { color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+a { text-decoration: none }
+button {
+  cursor: pointer; background: none; border: none; border-radius: var(--compact); padding: 0;
+  min-height: 44px; min-width: 44px; justify-content: center;
+}
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px }
+[hidden], nav:empty { display: none }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#search { position: relative; margin-top: 17px; color: var(--muted) }
+#search > svg, #clear { position: absolute; top: 50%; transform: translateY(-50%) }
+#search > svg { left: 14px; pointer-events: none; width: 20px; height: 20px }
+#clear { right: 2px }
+input {
+  width: 100%; min-height: max(48px, 1.9em); padding: 0 46px 0 44px;
+  background: var(--surface); border: 1px solid transparent; border-radius: var(--radius);
+  color: var(--text); appearance: none; caret-color: var(--focus);
+}
+input::placeholder { color: var(--muted); opacity: 1 }
+input::-webkit-search-cancel-button { display: none }
+.bar { margin: 12px 0 6px; min-height: 44px }
+.bar button, nav a, #import button, #sync button { color: var(--focus); font-size: var(--action); font-weight: 570 }
+.bar button { justify-content: end }
+#toolbar { background: var(--page) }
+#toolbar:has(#editor:not([hidden]), .waiting, .saving) {
+  position: sticky; top: 0; z-index: 1; margin-top: 8px;
+  padding-block: env(safe-area-inset-top) 8px; border-bottom: 1px solid var(--line);
+}
+#editor { margin: 0; padding-top: 3px }
+#sync { gap: var(--gap); font-size: var(--caption); color: var(--muted) }
+#sync.waiting, #sync.saving { min-height: 44px }
+#sync.checking { font-size: var(--caption) }
+#sync.waiting { color: var(--warning) }
+#sync button { flex: none }
+#import:not([hidden]) {
+  margin-top: 12px; color: var(--muted); gap: 8px; display: grid; padding: 14px;
+  border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; font-size: var(--caption);
+}
+#import strong { color: var(--text); font-size: 1rem }
+#import div { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap }
+strong, small, h2 { display: block; overflow-wrap: anywhere }
+strong { font-weight: 600; letter-spacing: -.015em }
+small { margin-top: 3px; line-height: 1.4 }
+.favorites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.favorites a { display: block; background: var(--surface); padding: 14px; border-radius: var(--radius) }
+.favorites a > span:first-child { align-items: start; margin-bottom: 13px }
+.favorites .network { font-size: .8125rem }
+.favorites strong { font-size: 1.0625rem }
+.favorites .icon { width: 25px; height: 25px }
+.out { color: var(--muted) }
+.folders, .list { display: grid; grid-template-columns: minmax(0, 1fr) }
+.folders button, .row {
+  min-width: 0; gap: var(--gap); border-radius: 0; border-bottom: 1px solid var(--line);
+}
+.folders button { min-height: 56px; text-align: start; padding-block: 8px }
+.folders:has(button:nth-child(6)) button { min-height: 50px }
+.folders button:last-child, .row:last-child { border-bottom-color: transparent }
+.folders strong { flex: 1; font-weight: 540 }
+.folders small, .bar span { font-variant-numeric: tabular-nums; margin: 0 }
+.folder, .row .icon { color: var(--detail) }
+.next { width: 18px; height: 18px; color: var(--muted) }
+nav { padding-top: 8px }
+nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px }
+nav:not(:empty) + #view > .bar:first-child { margin-top: 0 }
+.row { gap: 4px }
+.row a, .row .toggle {
+  padding: 12px 4px 12px 0; min-height: 56px; flex: 1; gap: var(--gap);
+  min-width: 0; border-radius: var(--compact); text-align: start;
+}
+.row span { flex: 1; min-width: 0 }
+.row button { color: var(--muted) }
+.row .toggle { color: var(--text) }
+.star { color: var(--muted); margin-inline: 10px }
+.row button:not(.toggle) .star { margin: 0 }
+[aria-pressed=true] .star { color: var(--warning); fill: currentColor }
+p { font-size: var(--action); padding: 12px 0 }
+.reset-search { color: var(--focus); padding-inline: var(--gap); background: var(--surface) }
+h2:focus-visible { border-radius: 3px; outline-offset: 3px }
+@media (hover: hover) {
+  .favorites a:hover { background: var(--raised) }
+  .row:hover, .folders button:hover { background: var(--surface) }
+  .bar button:hover, nav a:hover, #sync button:hover, #import button:hover { text-decoration: underline }
+}
+button:active, a:active { background: var(--raised) }
+@media (max-width: 365px) {
+  main { --inset: 12px; --gap: 9px }
+  .favorites { gap: 8px }
+  .favorites a { padding: 10px }
+}
+@media (min-width: 630px) {
+  main { padding: 48px 28px }
+  .bar { margin-top: 24px }
+  .favorites a { padding: 17px }
+}
+@container (min-width: 38em) {
+  .favorites { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px }
+  .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px }
+  .folders button:nth-last-child(2):nth-child(odd) { border-bottom-color: transparent }
+}
+@container (width < 18em) {
+  .favorites { grid-template-columns: 1fr }
+  .favorites a { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center }
+  .favorites a > span:first-child { grid-row: span 2; margin: 0 }
+  .favorites .out, .row .icon { display: none }
+  input::placeholder { font-size: min(1em, 8cqi) }
+  .row a, .row .toggle { gap: 6px }
+  #sync { flex-wrap: wrap; gap: 0 8px }
+}
+@media (forced-colors: active) {
+  input, .favorites a { border: 1px solid ButtonText }
+  [aria-pressed=true] .star { fill: ButtonText }
+}

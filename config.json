@@ -1,0 +1,13 @@
+{
+  "account": "00000000000000000000000000000000",
+  "owner": "owner@example.com",
+  "idp": "00000000-0000-0000-0000-000000000001",
+  "policy": "00000000-0000-0000-0000-000000000002",
+  "directory": {
+    "host": "apps.example.com",
+    "worker": "my-apps",
+    "application": "00000000-0000-0000-0000-000000000003",
+    "database": "00000000-0000-0000-0000-000000000004"
+  },
+  "tags": ["Cloud", "Dev tools", "Documents", "Monitoring", "Servers", "Tailscale"]
+}
