@@ -2,7 +2,7 @@
 
 A private start page for the apps you run. It's named after the small scope on top of a telescope that helps you aim: it shows you where an app is, and each app still handles its own login. Search it, browse folders, and star the ones you use. It's one Cloudflare Worker behind Cloudflare Access, and only one Google account can open it. It has no npm dependencies.
 
-**[Try the demo](https://kostagorod.github.io/finderscope/)**. Add, edit, star and remove apps. Everything stays in your browser. In your own copy, the app list is an encrypted file you edit.
+**[Try the new version](https://kostagorod.github.io/finderscope/)**. It runs entirely in your browser and works offline. Add apps, pick icons, arrange folders, and export or import the whole list as a file.
 
 <p>
   <img width="31%" src="docs/screenshots/home.png" alt="Home screen with favorites, search and folders">
@@ -10,6 +10,12 @@ A private start page for the apps you run. It's named after the small scope on t
 </p>
 
 The screenshots show made-up data.
+
+## Two versions, for now
+
+[app/](app/) is the new version: plain files with no build step and no server. [app/list.js](app/list.js) holds the list format and every way to change it. Syncing between devices comes next.
+
+The rest of this page describes the version I still use, which publishes an encrypted list to a Cloudflare Worker. The new one will replace it.
 
 ## Where the private data is
 
@@ -77,9 +83,7 @@ Stars live in D1 and sync between your devices. An open page picks up changes wi
 
 ## Tests
 
-`./launcher check` runs the unit tests on the example data. `node checks/mobile.mjs` tests the page in Chromium at phone size, and `node checks/demo.mjs` tests the demo. Both need Playwright.
-
-`node demo/build.mjs site` builds the demo from [demo/](demo/). GitHub publishes it after each merge to `main`.
+`./launcher check` runs the unit tests on the example data. `node checks/mobile.mjs` tests the page in Chromium at phone size, and `node checks/app.mjs` tests the new version. Both need Playwright. GitHub publishes [app/](app/) after each merge to `main`.
 
 ## License
 

@@ -39,17 +39,16 @@ async function serve(request, env, ctx, host, owner, page, headers, catalog, def
   return new Response(request.method === 'HEAD' ? null : page, { headers })
 }
 
-// The demo passes its own script and style. The real page uses neither.
-export function render(config, catalog, demo) {
+export function build(config, catalog) {
   const apps = entries(catalog)
   const ids = apps.map(a => a.id)
   const defaults = apps.filter(a => a.favorite).sort((a, b) => a.favorite - b.favorite).map(a => a.id)
   const version = hash(JSON.stringify([ids, defaults]), 'hex').slice(0, 24)
   const data = JSON.stringify(apps).replaceAll('<', '\\u003c')
-  const script = (demo ? demo.before + '\nconst apps = savedApps(' + data + ')\n' : 'const apps = ' + data + '\n') +
+  const script = 'const apps = ' + data + '\n' +
     'const folderIcons = ' + JSON.stringify(config.folders ?? {}).replaceAll('<', '\\u003c') + '\n' + 'const catalogVersion = ' + JSON.stringify(version) + '\n' +
-    read('favorites.js') + '\n' + read('directory.js') + (demo ? '\n' + demo.after : '')
-  const style = read('directory.css').replace('HEADING_FONT', () => read('heading-font.txt').replace(/\s/g, '')) + (demo?.style ?? '')
+    read('favorites.js') + '\n' + read('directory.js')
+  const style = read('directory.css').replace('HEADING_FONT', () => read('heading-font.txt').replace(/\s/g, ''))
   const page = read('directory.html').replace('/* style */', () => style).replace('/* script */', () => script)
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
@@ -60,11 +59,6 @@ export function render(config, catalog, demo) {
     'X-Content-Type-Options': 'nosniff',
     'X-Robots-Tag': 'noindex, nofollow'
   }
-  return { page, headers, ids, defaults, version }
-}
-
-export function build(config, catalog) {
-  const { page, headers, ids, defaults, version } = render(config, catalog)
   const args = [config.directory.host, config.owner, page, headers, ids, defaults, version]
     .map(a => JSON.stringify(a)).join(',')
   return favoritesApi.toString() + '\n' + serve.toString() + '\nexport default { fetch(request, env, ctx) { return serve(request,env,ctx,' + args + ') } }'

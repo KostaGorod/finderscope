@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f0e13">
+<meta name="description" content="A start page for the apps you use. Add, arrange and search them. Your list stays on your device.">
+<title>Finderscope</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<main>
+<header><h1><img src="icon.svg" alt="" width="34" height="34">Finderscope</h1><div id="actions"></div></header>
+<div id="notice" hidden></div>
+<div id="search"><input type="search" placeholder="Search all apps" aria-label="Search all apps" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+<nav aria-label="Folder path"></nav>
+<div id="view"></div>
+<noscript>Turn on JavaScript to use Finderscope.</noscript>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="menu"></dialog>
+<dialog id="form"></dialog>
+</body>
+</html>
