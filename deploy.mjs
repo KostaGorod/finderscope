@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { build, buildTag, publish } from './publish.mjs'
 import { validate } from './validate.mjs'
@@ -39,9 +38,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('Usage: node deploy.mjs [--dry-run]')
     process.exit(2)
   }
-  const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
-  const config = read('config.json')
-  const catalog = read('catalog.json')
+  const { read } = await import('./private.mjs')
+  const config = read('config')
+  const catalog = read('catalog')
   const token = process.env.CLOUDFLARE_API_TOKEN
   const errors = validate(config, catalog)
   if (!token) errors.push('Set CLOUDFLARE_API_TOKEN')

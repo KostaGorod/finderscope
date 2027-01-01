@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const fields = ['name', 'url', 'tags', 'folder', 'label', 'favorite', 'id']
+const fields = ['name', 'url', 'tags', 'folder', 'label', 'favorite', 'id', 'icon']
 
 // Returns one readable message per problem.
 export function validate(config, catalog) {
@@ -22,7 +22,7 @@ export function validate(config, catalog) {
       else seen.set(key + value, title)
     }
     for (const key of Object.keys(app)) if (!fields.includes(key)) fail('unknown field "' + key + '"')
-    for (const key of ['folder', 'label', 'id']) if (key in app && !text(app[key])) fail(key + ' must be non-empty text')
+    for (const key of ['folder', 'label', 'id', 'icon']) if (key in app && !text(app[key])) fail(key + ' must be non-empty text')
     if (text(app.folder) && app.folder.split('/').some(part => !part.trim())) fail('folder has an empty part')
     if ('favorite' in app && !(Number.isFinite(app.favorite) && app.favorite > 0)) fail('favorite must be a positive number without quotes')
     if (text(app.name)) once('name and folder', app.name + ' in ' + app.folder)
@@ -47,17 +47,27 @@ export function validate(config, catalog) {
   return errors
 }
 
+const sources = ['talos', 'argocd', 'tailscale', 'compute', 'sql', 'pages', 'workers', 'domains', 'd1', 'r2',
+  'access', 'tunnels', 'dns', 'routes']
+
+export function validateInventory(inventory) {
+  const names = Object.keys(inventory ?? {})
+  return [...names.filter(name => !sources.includes(name)).map(name => name + ': unknown source'),
+    ...sources.filter(name => !Array.isArray(inventory?.[name]) || inventory[name].some(v => typeof v !== 'string'))
+      .map(name => name + ': must be a list of text')]
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
   const escape = text => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
   let errors
   try {
-    errors = validate(read('config.json'), read('catalog.json'))
+    errors = validate(read('example/config.json'), read('example/catalog.json'))
   } catch (error) {
     errors = ['Not valid JSON. ' + error.message]
   }
   for (const error of errors)
-    console.log(process.env.GITHUB_ACTIONS ? '::error file=catalog.json::' + escape(error) : 'catalog.json: ' + error)
+    console.log(process.env.GITHUB_ACTIONS ? '::error file=example/catalog.json::' + escape(error) : 'example/catalog.json: ' + error)
   if (errors.length) process.exitCode = 1
-  else console.log('catalog.json is valid')
+  else console.log('example/catalog.json is valid')
 }

@@ -9,5 +9,6 @@
     "application": "00000000-0000-0000-0000-000000000003",
     "database": "00000000-0000-0000-0000-000000000004"
   },
+  "folders": { "Documents": "edit", "Monitoring": "pulse", "Servers": "server", "Dev tools": "code", "Cloud": "cloud" },
   "tags": ["Cloud", "Dev tools", "Documents", "Monitoring", "Servers", "Tailscale"]
 }

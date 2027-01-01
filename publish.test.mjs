@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { build, entries, publish } from './publish.mjs'
 
 const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url)))
-const config = read('config.json')
-const catalog = read('catalog.json')
+const config = read('example/config.json')
+const catalog = read('example/catalog.json')
 const { host, worker } = config.directory
 const request = new Request('https://' + host)
 const identity = email => ({ access: { getIdentity: async () => ({ email }) } })
